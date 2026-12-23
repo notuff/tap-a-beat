@@ -9,13 +9,13 @@ We took the first 4 or 8 bars of real performances in straight 4/4, added the wo
 | Loop | Sloppiness | Performances | Error, as played | Error, exact grid | Error, tidied 50% | Error, tidied 80% | Error, only the habit | Habit beats grid |
 |---|---|---|---|---|---|---|---|---|
 | 4 bars | 15 ms | 365 | 17.8 ms | 26.2 ms | 16.8 ms | 20.2 ms | 23.6 ms | 94% |
-| 4 bars | 25 ms | 365 | 26.7 ms | 32.5 ms | 24.5 ms | 27.2 ms | 30.5 ms | 94% |
+| 4 bars | 25 ms | 365 | 26.7 ms | 32.6 ms | 24.5 ms | 27.2 ms | 30.5 ms | 94% |
 | 4 bars | 35 ms | 365 | 36.2 ms | 43.1 ms | 34.8 ms | 37.8 ms | 41.2 ms | 94% |
-| 8 bars | 15 ms | 334 | 17.8 ms | 26.7 ms | 16.9 ms | 20.5 ms | 24.1 ms | 98% |
-| 8 bars | 25 ms | 334 | 26.8 ms | 32.5 ms | 24.2 ms | 27.0 ms | 30.4 ms | 97% |
+| 8 bars | 15 ms | 334 | 17.8 ms | 26.8 ms | 16.9 ms | 20.6 ms | 24.1 ms | 98% |
+| 8 bars | 25 ms | 334 | 26.8 ms | 32.5 ms | 24.2 ms | 27.1 ms | 30.4 ms | 97% |
 | 8 bars | 35 ms | 334 | 36.2 ms | 42.8 ms | 34.5 ms | 37.5 ms | 41.0 ms | 99% |
 
-The rule: with 8 bars and 15 ms sloppiness, "only the habit" must beat the exact grid on average. It does, 24.1 against 26.7 ms, and in 98% of the performances.
+The rule: with 8 bars and 15 ms sloppiness, "only the habit" must beat the exact grid on average. It does, 24.1 against 26.8 ms, and in 98% of the performances.
 
 ## What to keep in mind
 
