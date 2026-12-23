@@ -1,0 +1,44 @@
+export type DrumId = 'kick' | 'snare' | 'clap' | 'hat' | 'openhat' | 'tom';
+/** Grid steps in one beat: 4 is straight, 3 is triplets. */
+export type PerBeat = 4 | 3;
+export type Bars = 2 | 4 | 8;
+
+/** One tap. `t` is seconds from the first beat of the pass. `vel` is absent when the input can't measure it. */
+export interface Tap { drum: DrumId; t: number; vel?: number }
+
+/** One recorded round of the loop, exactly as tapped. */
+export interface Pass {
+  id: string;
+  bpm: number;
+  taps: Tap[];
+  /** How late the whole pass is, in seconds. */
+  shift: number;
+  shiftFrom: 'kick' | 'remembered' | 'self';
+}
+
+/** `hit` is the id of a tap (`${pass.id}:${index}`) or of an added hit. */
+export type Edit =
+  | { kind: 'delete'; hit: string }
+  | { kind: 'move'; hit: string; slot: number }
+  | { kind: 'vel'; hit: string; vel: number }
+  | { kind: 'add'; id: string; drum: DrumId; slot: number; vel: number };
+
+export interface Loop { id: 'A' | 'B' | 'C' | 'D'; bars: Bars; passes: Pass[]; edits: Edit[] }
+
+export interface Project {
+  version: 1;
+  id: string;
+  name: string;
+  bpm: number;
+  perBeat: PerBeat;
+  tidy: number;
+  naturalVolume: boolean;
+  loops: Loop[];
+  savedAt: number;
+}
+
+/** A tap placed on the grid. `dev` is what was played, `feel` is the habit. */
+export interface Note { id: string; drum: DrumId; slot: number; dev: number; vel?: number; feel: number; bpm: number }
+
+/** A hit ready to play: `offset` seconds away from its grid slot. */
+export interface PlayHit { id: string; drum: DrumId; slot: number; offset: number; vel: number }

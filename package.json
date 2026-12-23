@@ -1,0 +1,22 @@
+{
+  "name": "tap-a-beat",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A browser drum machine that tidies your timing without losing your feel",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "bun ./index.html",
+    "check": "tsc --noEmit",
+    "test": "bun test",
+    "build": "bun build ./index.html --outdir=dist --minify"
+  },
+  "dependencies": {
+    "preact": "^11.3.0"
+  },
+  "devDependencies": {
+    "@happy-dom/global-registrator": "^21.0.4",
+    "@types/bun": "^1.5.0",
+    "typescript": "^7.1.2"
+  }
+}
