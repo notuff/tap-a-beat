@@ -52,12 +52,16 @@ function passNotes(pass: Pass, total: number, perBeat: PerBeat): Note[] {
   pass.taps.forEach((tap, index) => {
     const t = tap.t - pass.shift;
     const slot = Math.round(t / step) || 0; // an early first tap rounds to -0
-    if (slot < 0 || slot > total) return;
+    if (slot < -1 || slot > total) return;
     notes.push({ id: `${pass.id}:${index}`, drum: tap.drum, slot, dev: t - slot * step, vel: tap.vel, feel: 0, bpm: pass.bpm });
   });
-  // A tap on the very last line is beat one of the next round.
+  // A tap just before the first beat or on the very last line is meant as beat one,
+  // unless that drum already has a tap there.
   const startsWith = new Set(notes.filter(n => n.slot === 0).map(n => n.drum));
-  return notes.filter(n => n.slot < total || !startsWith.has(n.drum)).map(n => ({ ...n, slot: n.slot % total }));
+  const isInside = (n: Note) => n.slot >= 0 && n.slot < total;
+  return notes
+    .filter(n => isInside(n) || !startsWith.has(n.drum))
+    .map(n => (n.slot === -1 ? { ...n, slot: 0, dev: n.dev - step } : { ...n, slot: n.slot % total }));
 }
 
 /** Every tap of a loop on its grid spot, with later passes and edits replacing older hits. */

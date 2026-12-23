@@ -85,6 +85,20 @@ describe('loopNotes', () => {
     expect(first.dev).toBeCloseTo(-0.03, 2);
   });
 
+  test('also at a fast tempo, where early is closer to the place before it', () => {
+    const kicks = taps('kick', [0, 8, 16, 24], 0, 175);
+    kicks[0].t = -0.061; // a place takes 86 ms here
+    const pass = makePass('p1', kicks, { bpm: 175, perBeat: 4 });
+    const first = loopNotes(loop(2, [pass]), 4).find(n => n.id === 'p1:0')!;
+    expect(first.slot).toBe(0);
+    expect(first.dev).toBeCloseTo(-0.061, 2);
+  });
+
+  test('but not when that drum has its own tap on beat one', () => {
+    const pass = makePass('p1', taps('kick', [-1, 0, 8, 16, 24]), at95);
+    expect(loopNotes(loop(2, [pass]), 4).map(n => n.id)).toEqual(['p1:1', 'p1:2', 'p1:3', 'p1:4']);
+  });
+
   test('a tap on the last line becomes beat one', () => {
     const pass = makePass('p1', [...taps('kick', [8, 16, 24]), ...taps('hat', [32])], at95);
     expect(loopNotes(loop(2, [pass]), 4).find(n => n.drum === 'hat')!.slot).toBe(0);
