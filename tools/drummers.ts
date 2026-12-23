@@ -22,6 +22,7 @@ assign('tom', [43, 45, 47, 48, 50, 58]);
 const VERSIONS = {
   'as played': (n: Note) => n.dev,
   'exact grid': () => 0,
+  'tidied 50%': (n: Note) => tidyDev(n, 0.5),
   'tidied 80%': (n: Note) => tidyDev(n, 0.8),
   'only the habit': (n: Note) => tidyDev(n, 1),
 };
@@ -42,7 +43,7 @@ function performances(): Performance[] {
 }
 
 /** Error in ms of each version against the original, or null when the performance is too short or too empty. */
-function compare(p: Performance, bars: Bars, seed: number): Record<Version, number> | null {
+function compare(p: Performance, bars: Bars, noise: number, seed: number): Record<Version, number> | null {
   const { ticksPerBeat, notes: hits } = readDrumMidi(new Uint8Array(readFileSync(join(DATA, p.file))));
   const beat = 60 / p.bpm;
   const step = beat / 4;
@@ -53,7 +54,7 @@ function compare(p: Performance, bars: Bars, seed: number): Record<Version, numb
   if (original.filter(h => h.drum === 'kick').length < 2 || original.length < bars * 4) return null;
 
   const random = randomFrom(seed);
-  const sloppy: Tap[] = original.map(h => ({ drum: h.drum, t: h.t + sloppiness(random, 0.015) }));
+  const sloppy: Tap[] = original.map(h => ({ drum: h.drum, t: h.t + sloppiness(random, noise) }));
   const pass = makePass('p', sloppy, { bpm: p.bpm, perBeat: 4 });
   const { notes } = analyseLoop({ id: 'A', bars, passes: [pass], edits: [] }, 4);
   const pairs = (version: (n: Note) => number) =>
@@ -68,11 +69,13 @@ function compare(p: Performance, bars: Bars, seed: number): Record<Version, numb
 const average = (xs: number[]) => xs.reduce((a, x) => a + x, 0) / xs.length;
 const list = performances();
 console.log(`${list.length} performances in straight 4/4\n`);
-console.log(`| Loop | Performances | ${names.map(n => `Error, ${n}`).join(' | ')} | Habit beats grid |`);
-console.log(`|---|---|${names.map(() => '---').join('|')}|---|`);
+console.log(`| Loop | Sloppiness | Performances | ${names.map(n => `Error, ${n}`).join(' | ')} | Habit beats grid |`);
+console.log(`|---|---|---|${names.map(() => '---').join('|')}|---|`);
 for (const bars of [4, 8] as const) {
-  const results = list.map((p, i) => compare(p, bars, i + 1)).filter(r => r !== null);
-  const wins = results.filter(r => r['only the habit'] < r['exact grid']).length;
-  const cells = names.map(n => `${average(results.map(r => r[n])).toFixed(1)} ms`);
-  console.log(`| ${bars} bars | ${results.length} | ${cells.join(' | ')} | ${Math.round((100 * wins) / results.length)}% |`);
+  for (const noise of [0.015, 0.025, 0.035]) {
+    const results = list.map((p, i) => compare(p, bars, noise, i + 1)).filter(r => r !== null);
+    const wins = results.filter(r => r['only the habit'] < r['exact grid']).length;
+    const cells = names.map(n => `${average(results.map(r => r[n])).toFixed(1)} ms`);
+    console.log(`| ${bars} bars | ${noise * 1000} ms | ${results.length} | ${cells.join(' | ')} | ${Math.round((100 * wins) / results.length)}% |`);
+  }
 }
