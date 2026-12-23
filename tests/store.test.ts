@@ -237,13 +237,13 @@ describe('settings', () => {
   });
 
   test('come back as saved', () => {
-    const mine = { ...defaultSettings(), quietPads: true, lastShift: 0.05, keys: { ...defaultKeys, tom: 'KeyQ' }, keyNames: { KeyQ: 'A' } };
+    const mine = { ...defaultSettings(), part: 'learn' as const, quietPads: true, lastShift: 0.05, keys: { ...defaultKeys, tom: 'KeyQ' }, keyNames: { KeyQ: 'A' } };
     saveSettings(mine, s);
     expect(loadSettings(s)).toEqual(mine);
   });
 
   test('a broken part falls back to its default, the rest is kept', () => {
-    s.setItem('tap:settings', JSON.stringify({ quietPads: true, keys: { kick: 5 }, lastShift: 'late' }));
+    s.setItem('tap:settings', JSON.stringify({ quietPads: true, keys: { kick: 5 }, lastShift: 'late', part: 'dance' }));
     expect(loadSettings(s)).toEqual({ ...defaultSettings(), quietPads: true });
     s.setItem('tap:settings', 'nope');
     expect(loadSettings(s)).toEqual(defaultSettings());

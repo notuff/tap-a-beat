@@ -34,7 +34,7 @@ function group(notes: Note[], level: Level, perBeat: PerBeat): Map<string, Note[
 }
 
 /** An average that a few big slips can't pull along: anything past 1.5 wobbles counts as exactly that far. */
-function steadyMean(xs: number[], wobble: number): number {
+export function steadyMean(xs: number[], wobble: number): number {
   let mean = median(xs);
   for (let i = 0; i < 4; i++) {
     const centre = mean;

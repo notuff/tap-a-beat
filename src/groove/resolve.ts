@@ -7,7 +7,7 @@ export interface PlaySettings { bpm: number; perBeat: PerBeat; tidy: number; exa
 export const PLAIN_VEL = 0.75;
 
 /** Hits between the beats are usually played a little softer. */
-function naturalVel(slot: number, perBeat: PerBeat): number {
+export function naturalVel(slot: number, perBeat: PerBeat): number {
   const place = slot % perBeat;
   if (place === 0) return PLAIN_VEL;
   if (perBeat === 3) return PLAIN_VEL * 0.75;

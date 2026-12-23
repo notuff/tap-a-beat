@@ -9,7 +9,7 @@ const PROJECT = 'tap:project:';
 const SETTINGS = 'tap:settings';
 
 /** Runs `use` on the storage, or gives `otherwise` when the browser refuses. Even asking for localStorage can throw. */
-function withStorage<T>(s: Storage | undefined, otherwise: T, use: (s: Storage) => T): T {
+export function withStorage<T>(s: Storage | undefined, otherwise: T, use: (s: Storage) => T): T {
   try {
     return use(s ?? localStorage);
   } catch {
@@ -62,6 +62,8 @@ export const toFile = (p: Project): string => JSON.stringify(p);
 export const fromFile = (text: string): ReadResult => parseProject(text);
 
 export interface Settings {
+  /** The part of the page you were in. */
+  part: 'make' | 'learn';
   keys: KeyMap;
   /** The letter shown for a key, as the user's own keyboard typed it. */
   keyNames: Record<string, string>;
@@ -73,6 +75,7 @@ export interface Settings {
 }
 
 export const defaultSettings = (): Settings => ({
+  part: 'make',
   keys: { ...defaultKeys },
   keyNames: {},
   quietPads: false,
@@ -94,6 +97,7 @@ export function loadSettings(s?: Storage): Settings {
   return withStorage(s, defaults, store => {
     const saved = JSON.parse(store.getItem(SETTINGS) ?? '{}') as Partial<Record<keyof Settings, unknown>>;
     return {
+      part: saved.part === 'learn' ? 'learn' : 'make',
       keys: isKeyMap(saved.keys) ? saved.keys : defaults.keys,
       keyNames: isTexts(saved.keyNames) ? saved.keyNames : defaults.keyNames,
       quietPads: saved.quietPads === true,
