@@ -50,7 +50,12 @@ export function loopNotes(loop: Loop, perBeat: PerBeat): Note[] {
     notes = [...notes.filter(n => !taken.has(spot(n))), ...fresh];
   }
   for (const edit of loop.edits) {
-    if (edit.kind === 'add') continue;
+    if (edit.kind === 'add') {
+      const { id, drum, slot, vel } = edit;
+      const added: Note = { id, drum, slot, vel, dev: 0, feel: 0, bpm: loop.passes.at(-1)?.bpm ?? 0, added: true };
+      notes = [...notes.filter(n => spot(n) !== spot(added)), added];
+      continue;
+    }
     const note = notes.find(n => n.id === edit.hit);
     if (!note) continue;
     if (edit.kind === 'delete') {

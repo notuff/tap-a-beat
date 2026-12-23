@@ -76,8 +76,14 @@ export function feelAt(habit: Habit, drum: DrumId, slot: number, perBeat: PerBea
 
 export function analyseLoop(loop: Loop, perBeat: PerBeat): { notes: Note[]; habit: Habit } {
   const notes = loopNotes(loop, perBeat);
-  const habit = learnHabit(notes, perBeat);
-  return { notes: notes.map(n => ({ ...n, feel: feelAt(habit, n.drum, n.slot, perBeat) })), habit };
+  const habit = learnHabit(notes.filter(n => !n.added), perBeat);
+  return {
+    notes: notes.map(n => {
+      const feel = feelAt(habit, n.drum, n.slot, perBeat);
+      return { ...n, feel, dev: n.added ? feel : n.dev };
+    }),
+    habit,
+  };
 }
 
 /** tidy 0 is as played, 1 leaves only the habit. */
@@ -85,7 +91,7 @@ export const tidyDev = (note: Note, tidy: number): number => note.feel + (1 - ti
 
 /** The habit of one drum in plain words. `hasReference` is false when no kick has been recorded to compare with. */
 export function describeHabit(notes: Note[], drum: DrumId, hasReference: boolean): string {
-  const own = notes.filter(n => n.drum === drum);
+  const own = notes.filter(n => n.drum === drum && !n.added);
   if (own.length < 3) return 'too few hits to tell';
   if (!hasReference) return 'record a kick to see your habit';
 

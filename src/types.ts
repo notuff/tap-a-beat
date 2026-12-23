@@ -37,8 +37,11 @@ export interface Project {
   savedAt: number;
 }
 
-/** A tap placed on the grid. `dev` is what was played, `feel` is the habit. */
-export interface Note { id: string; drum: DrumId; slot: number; dev: number; vel?: number; feel: number; bpm: number }
+/**
+ * A hit placed on the grid. `dev` is what was played, `feel` is the habit.
+ * `added` marks a hit put in by hand: it was never played, so it teaches nothing about the habit.
+ */
+export interface Note { id: string; drum: DrumId; slot: number; dev: number; vel?: number; feel: number; bpm: number; added?: true }
 
 /** A hit ready to play: `offset` seconds away from its grid slot. */
 export interface PlayHit { id: string; drum: DrumId; slot: number; offset: number; vel: number }
