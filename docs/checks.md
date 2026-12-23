@@ -1,6 +1,10 @@
-# Checks of the loop
+# Checks
 
-Done on 2026-12-23 on a Windows 11 PC, with the built page. A script pressed real keys and touched the screen in a fresh browser profile. All 257 automatic tests also pass.
+Done on 2026-12-23 on a Windows 11 PC, with the built page. A script pressed real keys and touched the screen in a fresh browser profile. All 324 automatic tests also pass.
+
+## The loop
+
+Checked again after the practice part was added.
 
 | What | Chrome 159 | Edge 159 |
 |---|---|---|
@@ -25,8 +29,29 @@ Done on 2026-12-23 on a Windows 11 PC, with the built page. A script pressed rea
 
 Editing hits with the mouse and with the keyboard only was checked by hand in the browser inside the Claude app, in light and dark.
 
+## Learning a beat
+
+| What | Chrome 159 | Edge 159 |
+|---|---|---|
+| Play all three steps of Dance floor with the keyboard, until the next beat is offered | ok | ok |
+| Start with Space on the Start button, then play the kick with Space | ok | ok |
+| A kick right after the step is finished doesn't press the button | ok | ok |
+| A round with an early, a late, a missed and an extra hit says exactly that | ok | ok |
+| Every hit 180 ms late: the step is passed, and the delay is named | ok | ok |
+| A beat in three (Slow sway), all 32 hits right | ok | ok |
+| Kick and clap with two fingers at once (simulated touch, 360x640) | ok | ok |
+| The pads stay in place from Start until the step is finished, at 360, 820 and 1280 px | ok | ok |
+| Pads on the first screen at 360x640 and on a phone on its side (740x360) | ok | ok |
+| No sideways scrolling at 320, 360, 740, 768 and 1024 px | ok | ok |
+| Reload the page: finished steps and the chosen beat are still there | ok | ok |
+| No errors, and no requests to other sites | ok | ok |
+
+In 40 more rounds with the same mistakes, the page was right every time but one. In that one the script itself pressed its first key 66 ms late, because three browsers ran at once, and the page counted that hit as late.
+
 ## Found and fixed while checking
 
+- On a phone the text of the big practice button fell outside the button.
+- In dark colours the bar that walks along with the beat could hardly be seen, in the loop too.
 - On a phone the pads jumped up 51 px when a recording started, and on a tablet 24 px.
 - At fast tempos a first tap that came a little early could disappear.
 - After starting with Space on the Record button, the next Space cancelled the recording instead of playing the kick.
@@ -39,6 +64,7 @@ Editing hits with the mouse and with the keyboard only was checked by hand in th
 
 - Firefox: not installed on this PC
 - Safari
+- Learning a beat by someone who can't drum: is two good rounds the right goal, and are the tips clear?
 - A real tablet or phone, with real fingers and real sound delay
 - A screen reader
 - The slider at 50% against 80%, by ear

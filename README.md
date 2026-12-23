@@ -6,6 +6,7 @@ A drum machine in your browser. You tap a beat on your keyboard or touch screen,
 - **Layer** it: record again and the new drum plays on top of the old ones.
 - **Tidy** it with one slider, and compare it with the exact beat to hear the difference.
 - **Fix** single hits: add, move, remove, louder, softer. Everything can be undone.
+- **Learn** to drum: pick one of eight ready-made beats and play along, one drum at a time. After every round you see which hits were right, early, late or missed.
 - **Keep** it: beats save by themselves in your browser, and you can save them to a file.
 
 There is no account and nothing leaves your device.
@@ -21,6 +22,8 @@ bun run dev
 
 Open the address it shows, press Enter, wait for four clicks and tap along. Space is the kick, F the snare and J the hi-hat. You can change the keys under Settings.
 
+Never drummed before? Press "Learn a beat" at the top and start with First beat.
+
 Use wired headphones or your built-in speakers. Bluetooth makes the sound arrive late.
 
 ## How the tidying works
@@ -28,6 +31,12 @@ Use wired headphones or your built-in speakers. Bluetooth makes the sound arrive
 Most programs move every hit to the exact beat, and that is what makes a beat sound stiff. Tap a beat first works out how far your whole take was early or late, and takes that out. Then it looks for your habit: things you do over and over, such as a snare that always comes a little late. The slider removes the random slips and keeps that habit. What you tapped is always stored as you tapped it, so you can move the slider back at any time.
 
 We tested this on 334 recordings of real drummers with added slips. Keeping the habit came closer to the real playing than the exact beat did in 98% of them. The numbers, and where it does less well, are in [docs/real-drummers.md](docs/real-drummers.md).
+
+## How learning a beat works
+
+You start with one drum, at a slow speed, and the computer plays the rest. Two good rounds in a row finish a step, and then the next drum is added. After that you play the whole beat faster. A hit counts as right within 45 milliseconds.
+
+Every device plays its sound a little late, and the page can't see exactly how much. So it takes out one steady delay per round before it judges you. If that delay is large it says so, but it doesn't claim to know whether it was you or your headphones. The [design](docs/superpowers/specs/2026-12-23-learn-a-beat-design.md) has the details.
 
 ## Not there yet
 

@@ -187,7 +187,7 @@ The test page reported about 42 ms between tap and sound on your PC, and no brow
 
 ## Later
 
-- **Learn to drum (notuff's idea, 2026-12-23):** ready-made beats that you play along with. The timing code already measures how early or late each hit is, so it can show which hits you missed and how close you were. Needs its own short design first.
+- **Learn to drum (notuff's idea, 2026-12-23):** ready-made beats that you play along with. The timing code already measures how early or late each hit is, so it can show which hits you missed and how close you were. Built since, see `2026-12-23-learn-a-beat-design.md`.
 - An installable version, then a real app with less delay.
 - MIDI pads, then homemade pads. Edrumulus, an active open-source project, already does the sensor side.
 - Bass, your own sounds, share links.
