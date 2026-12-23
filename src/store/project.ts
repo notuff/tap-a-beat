@@ -37,8 +37,9 @@ function changeLoop(p: Project, loopId: Loop['id'], change: (loop: Loop) => Loop
 export const addPass = (p: Project, loopId: Loop['id'], pass: Pass): Project =>
   changeLoop(p, loopId, loop => ({ ...loop, passes: [...loop.passes, pass] }));
 
+/** Also notes which passes the edit came after, so that later layers go on top of it. */
 export const addEdit = (p: Project, loopId: Loop['id'], edit: Edit): Project =>
-  changeLoop(p, loopId, loop => ({ ...loop, edits: [...loop.edits, edit] }));
+  changeLoop(p, loopId, loop => ({ ...loop, edits: [...loop.edits, { ...edit, after: loop.passes.length }] }));
 
 /** True once a loop has taps or hits put in by hand. Their places depend on the length and feel. */
 export const isStarted = (loop: Loop): boolean => loop.passes.length > 0 || loop.edits.length > 0;

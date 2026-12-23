@@ -70,6 +70,16 @@ describe('keyboard', () => {
     press('KeyF', {}, focus('<input type="checkbox">'));
     expect(taps).toHaveLength(2);
   });
+  test('but while recording it is the kick, on a focused button too', () => {
+    detach();
+    detach = attachKeys(window, () => defaultKeys, onTap, () => true);
+    const button = focus('<button>Cancel</button>');
+    expect(press('Space', {}, button).defaultPrevented).toBe(true);
+    expect(press('Enter', {}, button).defaultPrevented).toBe(false);
+    expect(taps.map(tap => tap[0])).toEqual(['kick']);
+    press('Space', {}, focus('<input type="text">'));
+    expect(taps).toHaveLength(1);
+  });
   test('Space on a button that has the focus presses the button', () => {
     const e = press('Space', {}, focus('<button>Play</button>'));
     expect(taps).toEqual([]);

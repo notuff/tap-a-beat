@@ -122,9 +122,17 @@ describe('loopNotes', () => {
     expect(hats.map(n => n.id)).toEqual(['p2:0']);
   });
 
-  test('two taps of one drum on one spot within a pass are both kept', () => {
-    const pass = makePass('p1', [...taps('kick', [0, 8]), ...taps('snare', [4]), ...taps('snare', [4], 0.03)], at95);
-    expect(loopNotes(loop(2, [pass]), 4).filter(n => n.drum === 'snare')).toHaveLength(2);
+  test('two taps of one drum on one spot are one hit, the one closest to the beat', () => {
+    const pass = makePass('p1', [...taps('kick', [0, 8]), ...taps('snare', [4], -0.04), ...taps('snare', [4], 0.01)], at95);
+    expect(loopNotes(loop(2, [pass]), 4).filter(n => n.drum === 'snare').map(n => n.id)).toEqual(['p1:3']);
+    expect(pass.taps).toHaveLength(4);
+  });
+
+  test('an early first tap and a tap on the last line are one hit together', () => {
+    const kicks = taps('kick', [0, 8, 16, 24, 32], 0, 175);
+    kicks[0].t = -0.061;
+    const pass = makePass('p1', kicks, { bpm: 175, perBeat: 4 });
+    expect(loopNotes(loop(2, [pass]), 4).filter(n => n.slot === 0).map(n => n.id)).toEqual(['p1:4']);
   });
 
   test('passes at different tempos land on the same spots', () => {
@@ -158,6 +166,40 @@ describe('loopNotes', () => {
     test('a hit moved onto an occupied spot replaces what was there', () => {
       const notes = loopNotes(loop(2, [pass], [{ kind: 'move', hit: 'p1:4', slot: 12 }]), 4);
       expect(notes.filter(n => n.drum === 'snare').map(n => n.id)).toEqual(['p1:4']);
+    });
+
+    test('a hit that moves step by step leaves the hits it passes alone', () => {
+      const hats = makePass('h', taps('hat', [0, 2, 4, 6]), at95);
+      const moves: Edit[] = [1, 2, 3].map(slot => ({ kind: 'move', hit: 'h:0', slot }));
+      const slots = (edits: Edit[]) => loopNotes(loop(2, [hats], edits), 4).map(n => n.slot).sort((a, b) => a - b);
+      expect(slots(moves)).toEqual([2, 3, 4, 6]);
+      expect(slots(moves.slice(0, 2))).toEqual([2, 4, 6]);
+      const louder: Edit = { kind: 'vel', hit: 'h:0', vel: 1 };
+      expect(slots([...moves.slice(0, 2), louder, moves[2]])).toEqual([2, 3, 4, 6]);
+    });
+
+    describe('and a layer recorded after them', () => {
+      const layer = (drum: DrumId, slots: number[]) => makePass('p2', taps(drum, slots), { ...at95, remembered: 0 });
+      const on = (l: Loop, drum: DrumId, slot: number) =>
+        loopNotes(l, 4).filter(n => n.drum === drum && n.slot === slot).map(n => n.id);
+
+      test('a moved hit stays when the layer fills the place it came from', () => {
+        const l = loop(2, [pass, layer('kick', [0, 2])], [{ kind: 'move', hit: 'p1:0', slot: 4, after: 1 }]);
+        expect(on(l, 'kick', 4)).toEqual(['p1:0']);
+        expect(on(l, 'kick', 0)).toEqual(['p2:0']);
+      });
+
+      test('a new tap replaces a hit that was put there by hand', () => {
+        const added: Edit = { kind: 'add', id: 'x', drum: 'snare', slot: 6, vel: 0.7, after: 1 };
+        expect(on(loop(2, [pass, layer('snare', [6])], [added]), 'snare', 6)).toEqual(['p2:0']);
+        const moved: Edit = { kind: 'move', hit: 'p1:0', slot: 4, after: 1 };
+        expect(on(loop(2, [pass, layer('kick', [4])], [moved]), 'kick', 4)).toEqual(['p2:0']);
+      });
+
+      test('and edits made after the layer change its hits', () => {
+        const l = loop(2, [pass, layer('snare', [6])], [{ kind: 'delete', hit: 'p2:0', after: 2 }]);
+        expect(on(l, 'snare', 6)).toEqual([]);
+      });
     });
   });
 });

@@ -384,6 +384,19 @@ describe('projects', () => {
     expect(names()).toEqual(['Beat 2']);
   });
 
+  test('making room by deleting another one saves the open one right away', async () => {
+    await record([KICKS]);
+    const { id } = session.state().project;
+    session.newProject();
+    storage.full = true;
+    await record([SNARES]);
+    expect(session.state().saveFailed).toBe(true);
+    storage.full = false;
+    session.deleteProject(id);
+    expect(session.state().saveFailed).toBe(false);
+    expect(names()).toEqual(['Beat 2']);
+  });
+
   test('changed in another tab: this version becomes a copy and says so', async () => {
     await record([KICKS]);
     const other = open();
@@ -429,6 +442,21 @@ describe('files', () => {
     expect(session.state().project).toEqual(before);
     expect(session.state().mode).toBe('playing');
   });
+});
+
+test('a layer wins from the edits that were there before it', async () => {
+  await record([KICKS]);
+  session.change(p => addEdit(p, 'A', { kind: 'add', id: 'x', drum: 'snare', slot: 4, vel: 0.7 }));
+  await record([['snare', [4]]]);
+  const { id } = loopA().passes[1];
+  expect(session.state().hits.filter(h => h.drum === 'snare').map(h => h.id)).toEqual([`${id}:0`]);
+});
+
+test('lifting a finger wakes the sound up, because touching a pad is not enough for every browser', async () => {
+  ctx.state = 'suspended';
+  session.wake();
+  await Promise.resolve();
+  expect(session.soundDelay()).not.toBeNull();
 });
 
 test('tells the sound delay only once sound is on', () => {

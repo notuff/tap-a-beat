@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { listProjects } from '../store/storage.ts';
 import { Dialog } from './Dialog.tsx';
 import { saveToFile } from './save-file.ts';
@@ -9,6 +9,25 @@ interface Question { text: string; yes: string; no: string; act: () => void }
 const LEAVE = { yes: 'Leave it', no: 'Stay here' };
 
 const day = (ms: number) => new Date(ms).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+
+/** Takes the focus, on the safe answer. That also scrolls it into view above a long list. */
+function Ask({ question, onNo }: { question: Question; onNo: () => void }) {
+  const no = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const before = document.activeElement as HTMLElement | null;
+    no.current!.focus();
+    return () => before?.focus();
+  }, []);
+  return (
+    <div class="question" role="alertdialog" aria-label={question.text}>
+      <p>{question.text}</p>
+      <div class="tools">
+        <button type="button" class="plain" onClick={question.act}>{question.yes}</button>
+        <button type="button" class="plain" ref={no} onClick={onNo}>{question.no}</button>
+      </div>
+    </div>
+  );
+}
 
 export function ProjectMenu({ session, state, onClose }: { session: Session; state: SessionState; onClose: () => void }) {
   const { project, saveFailed } = state;
@@ -57,15 +76,7 @@ export function ProjectMenu({ session, state, onClose }: { session: Session; sta
 
   return (
     <Dialog title="Projects" onClose={onClose}>
-      {question && (
-        <div class="question" role="alertdialog" aria-label={question.text}>
-          <p>{question.text}</p>
-          <div class="tools">
-            <button type="button" class="plain" onClick={question.act}>{question.yes}</button>
-            <button type="button" class="plain" onClick={() => setQuestion(null)}>{question.no}</button>
-          </div>
-        </div>
-      )}
+      {question && <Ask key={question.text} question={question} onNo={() => setQuestion(null)} />}
       <p role="status" class="message">{message}</p>
 
       <div class="field">

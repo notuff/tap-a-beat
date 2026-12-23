@@ -53,12 +53,19 @@ export function App({ session }: { session: Session }) {
 
   useEffect(() => {
     const onVisibility = () => { if (document.hidden) session.pageHidden(); };
-    const detach = [attachKeys(window, () => session.state().settings.keys, onTap), attachShortcuts(session)];
+    const detach = [
+      attachKeys(window, () => session.state().settings.keys, onTap, () => session.state().mode === 'recording'),
+      attachShortcuts(session),
+    ];
+    // Not every browser lets the first touch turn the sound on. Lifting the finger always may.
+    const wake = () => session.wake();
+    addEventListener('pointerup', wake);
     document.addEventListener('visibilitychange', onVisibility);
     document.addEventListener('click', releaseFocus);
     document.addEventListener('change', releaseFocus);
     return () => {
       detach.forEach(fn => fn());
+      removeEventListener('pointerup', wake);
       document.removeEventListener('visibilitychange', onVisibility);
       document.removeEventListener('click', releaseFocus);
       document.removeEventListener('change', releaseFocus);
@@ -104,7 +111,7 @@ export function App({ session }: { session: Session }) {
       </header>
       <main>
         <section class="band" aria-label="Tap">
-          <div class="in">
+          <div class="in tap">
             <Transport session={session} state={state} />
             <Status message={message} recording={recording} />
             <div class="play">

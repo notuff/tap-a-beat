@@ -1,4 +1,4 @@
-import type { Bars, Loop, Note, Pass, PerBeat, Tap } from '../types.ts';
+import type { Bars, Edit, Loop, Note, Pass, PerBeat, Tap } from '../types.ts';
 import { findShift, median } from './shift.ts';
 
 export const totalSlots = (bars: Bars, perBeat: PerBeat): number => bars * 4 * perBeat;
@@ -59,38 +59,62 @@ function passNotes(pass: Pass, total: number, perBeat: PerBeat): Note[] {
   // unless that drum already has a tap there.
   const startsWith = new Set(notes.filter(n => n.slot === 0).map(n => n.drum));
   const isInside = (n: Note) => n.slot >= 0 && n.slot < total;
-  return notes
+  const inLoop = notes
     .filter(n => isInside(n) || !startsWith.has(n.drum))
     .map(n => (n.slot === -1 ? { ...n, slot: 0, dev: n.dev - step } : { ...n, slot: n.slot % total }));
+
+  // A drum sounds once on a place: two taps there would be one hit that is too loud.
+  const closest = new Map<string, Note>();
+  for (const note of inLoop) {
+    const other = closest.get(spot(note));
+    if (!other || Math.abs(note.dev) < Math.abs(other.dev)) closest.set(spot(note), note);
+  }
+  return inLoop.filter(n => closest.get(spot(n)) === n);
 }
 
-/** Every tap of a loop on its grid spot, with later passes and edits replacing older hits. */
+const spot = (n: Note) => `${n.drum}/${n.slot}`;
+
+/** Of several moves of one hit in a row only the last counts, so the hits it passed on the way stay. */
+function withoutDetours(edits: Edit[]): Edit[] {
+  return edits.filter((edit, i) => {
+    if (edit.kind !== 'move') return true;
+    for (let j = i + 1; j < edits.length; j++) {
+      const next = edits[j];
+      if (next.kind === 'add' || next.hit !== edit.hit) return true;
+      if (next.kind === 'move') return false;
+    }
+    return true;
+  });
+}
+
+function applyEdit(notes: Note[], edit: Edit, bpm: number): Note[] {
+  if (edit.kind === 'add') {
+    const { id, drum, slot, vel } = edit;
+    const added: Note = { id, drum, slot, vel, dev: 0, feel: 0, bpm, added: true };
+    return [...notes.filter(n => spot(n) !== spot(added)), added];
+  }
+  const note = notes.find(n => n.id === edit.hit);
+  if (!note) return notes;
+  if (edit.kind === 'delete') return notes.filter(n => n !== note);
+  if (edit.kind === 'vel') return notes.map(n => (n === note ? { ...n, vel: edit.vel } : n));
+  const moved = { ...note, slot: edit.slot };
+  return [...notes.filter(n => n !== note && spot(n) !== spot(moved)), moved];
+}
+
+/** Every tap of a loop on its grid spot. Passes and edits replace older hits in the order they were made. */
 export function loopNotes(loop: Loop, perBeat: PerBeat): Note[] {
   const total = totalSlots(loop.bars, perBeat);
-  const spot = (n: Note) => `${n.drum}/${n.slot}`;
+  const bpm = loop.passes.at(-1)?.bpm ?? 0;
+  const count = loop.passes.length;
   let notes: Note[] = [];
-  for (const pass of loop.passes) {
-    const fresh = passNotes(pass, total, perBeat);
-    const taken = new Set(fresh.map(spot));
-    notes = [...notes.filter(n => !taken.has(spot(n))), ...fresh];
-  }
-  for (const edit of loop.edits) {
-    if (edit.kind === 'add') {
-      const { id, drum, slot, vel } = edit;
-      const added: Note = { id, drum, slot, vel, dev: 0, feel: 0, bpm: loop.passes.at(-1)?.bpm ?? 0, added: true };
-      notes = [...notes.filter(n => spot(n) !== spot(added)), added];
-      continue;
+  for (let done = 0; done <= count; done++) {
+    if (done > 0) {
+      const fresh = passNotes(loop.passes[done - 1], total, perBeat);
+      const taken = new Set(fresh.map(spot));
+      notes = [...notes.filter(n => !taken.has(spot(n))), ...fresh];
     }
-    const note = notes.find(n => n.id === edit.hit);
-    if (!note) continue;
-    if (edit.kind === 'delete') {
-      notes = notes.filter(n => n !== note);
-    } else if (edit.kind === 'vel') {
-      notes = notes.map(n => (n === note ? { ...n, vel: edit.vel } : n));
-    } else {
-      const moved = { ...note, slot: edit.slot };
-      notes = [...notes.filter(n => n !== note && spot(n) !== spot(moved)), moved];
-    }
+    const edits = loop.edits.filter(edit => (edit.after ?? count) === done);
+    for (const edit of withoutDetours(edits)) notes = applyEdit(notes, edit, bpm);
   }
   return notes;
 }

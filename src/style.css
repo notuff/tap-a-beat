@@ -53,6 +53,7 @@ main .band { padding-bottom: 28px; }
 
 /* Record, Play and the settings of the beat */
 .transport { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: end; }
+.gos, .song { display: contents; }
 .go { height: 52px; min-width: 112px; padding: 0 22px; border: 0; border-radius: 12px; background: var(--ink); color: var(--bg); font-weight: 750; font-size: 18px; }
 .go.alt { background: var(--field); color: var(--ink); }
 .field { display: grid; gap: 4px; }
@@ -171,8 +172,17 @@ dialog::backdrop { background: rgb(20 6 3 / 0.55); }
   .grid { --cell: 30px; }
   .lane button { height: 44px; }
 }
-@media (max-width: 800px) {
-  .play { grid-template-columns: minmax(0, 1fr); }
+/* On small screens Record and the pads stay close together, and the settings come after them. */
+@media (max-width: 800px), (max-height: 500px) {
+  .tap { display: flex; flex-direction: column; }
+  .transport, .play { display: contents; }
+  .gos, .song { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: end; }
+  .song { order: 1; margin-top: 28px; }
+  .tidy { order: 2; margin-top: 20px; }
+}
+@media (max-height: 500px) {
+  .status { margin: 6px 0; }
+  .pads button { height: 84px; }
 }
 @media (max-width: 480px) {
   .pads { gap: 10px; }

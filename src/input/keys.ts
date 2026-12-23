@@ -26,18 +26,18 @@ export function rebind(map: KeyMap, drum: DrumId, code: string): KeyMap | null {
   return changed;
 }
 
-/** True when the focused element should get this key instead of the page. */
-export function keyBelongsTo(el: Element | null, code: string): boolean {
+/** True when the focused element should get this key instead of the page. While recording, Space never presses a button. */
+export function keyBelongsTo(el: Element | null, code: string, recording = false): boolean {
   if (document.querySelector('dialog[open]')) return true;
   if (!el) return false;
   if (el.matches(TYPING)) return true;
-  if (code === 'Space' && el.matches('[role=gridcell]')) return false; // Enter does the work there
+  if (code === 'Space' && (recording || el.matches('[role=gridcell]'))) return false; // Enter does the work there
   return (code === 'Space' || code === 'Enter' || code === 'NumpadEnter') && el.matches(PRESSABLE) && el.matches(':focus-visible');
 }
 
-export function attachKeys(target: EventTarget, getMap: () => KeyMap, onTap: OnTap): () => void {
+export function attachKeys(target: EventTarget, getMap: () => KeyMap, onTap: OnTap, isRecording = () => false): () => void {
   const drumFor = (e: KeyboardEvent): DrumId | undefined => {
-    if (e.ctrlKey || e.metaKey || e.altKey || keyBelongsTo(document.activeElement, e.code)) return undefined;
+    if (e.ctrlKey || e.metaKey || e.altKey || keyBelongsTo(document.activeElement, e.code, isRecording())) return undefined;
     const map = getMap();
     return (Object.keys(map) as DrumId[]).find(d => map[d] === e.code);
   };

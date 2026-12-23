@@ -41,7 +41,7 @@ describe('project', () => {
   test('adding returns a new project and leaves the old one alone', () => {
     expect(withPass.loops[0].passes).toEqual([pass]);
     expect(fresh.loops[0].passes).toEqual([]);
-    expect(edited.loops[0].edits).toEqual(edits);
+    expect(edited.loops[0].edits).toEqual(edits.map(e => ({ ...e, after: 1 })));
     expect(withPass.loops[0].edits).toEqual([]);
   });
 
@@ -168,6 +168,22 @@ describe('saving', () => {
   });
 });
 
+describe('which layer an edit came after', () => {
+  const afters = (p: Project) => p.loops[0].edits.map(e => e.after);
+
+  test('is remembered with the edit', () => {
+    const later = addEdit(addPass(edited, 'A', { ...pass, id: 'p2' }), 'A', { kind: 'delete', hit: 'p2:0' });
+    expect(afters(later)).toEqual([1, 1, 1, 1, 2]);
+  });
+
+  test('is all of them for a beat saved before this was remembered', () => {
+    const old = JSON.parse(toFile(edited));
+    for (const e of old.loops[0].edits) delete e.after;
+    const read = fromFile(JSON.stringify(old));
+    expect(read.ok && afters(read.project)).toEqual([1, 1, 1, 1]);
+  });
+});
+
 describe('files', () => {
   test('a round trip is identical', () => {
     expect(fromFile(toFile(edited))).toEqual({ ok: true, project: edited });
@@ -202,6 +218,7 @@ describe('files', () => {
     ['a pass without a shift', change('loops.0.passes.0.shift', null)],
     ['an unknown edit', change('loops.0.edits.0.kind', 'explode')],
     ['an edit outside the loop', change('loops.0.edits.0.slot', 64)],
+    ['an edit after a layer that is not there', change('loops.0.edits.0.after', 2)],
     ['a place that is not whole', change('loops.0.edits.1.slot', 1.5)],
   ])('%s is a broken file', (_, text) => {
     expect(fromFile(text)).toEqual({ ok: false, why: 'broken' });

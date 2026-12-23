@@ -16,12 +16,17 @@ export interface Pass {
   shiftFrom: 'kick' | 'remembered' | 'self';
 }
 
-/** `hit` is the id of a tap (`${pass.id}:${index}`) or of an added hit. */
-export type Edit =
+/**
+ * `hit` is the id of a tap (`${pass.id}:${index}`) or of an added hit.
+ * `after` is how many passes there were when the edit was made: later passes go on top of it.
+ * Without it, the edit comes after all of them.
+ */
+export type Edit = { after?: number } & (
   | { kind: 'delete'; hit: string }
   | { kind: 'move'; hit: string; slot: number }
   | { kind: 'vel'; hit: string; vel: number }
-  | { kind: 'add'; id: string; drum: DrumId; slot: number; vel: number };
+  | { kind: 'add'; id: string; drum: DrumId; slot: number; vel: number }
+);
 
 export interface Loop { id: 'A' | 'B' | 'C' | 'D'; bars: Bars; passes: Pass[]; edits: Edit[] }
 

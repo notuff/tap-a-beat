@@ -23,6 +23,12 @@ function number(x: unknown, min = -Infinity, max = Infinity): number {
   return x;
 }
 
+function whole(x: unknown, max: number): number {
+  const n = number(x, 0, max);
+  if (!Number.isInteger(n)) throw new Broken();
+  return n;
+}
+
 function text(x: unknown): string {
   if (typeof x !== 'string' || !x) throw new Broken();
   return x;
@@ -56,18 +62,16 @@ function readPass(x: unknown): Pass {
   };
 }
 
-function readEdit(x: unknown, total: number): Edit {
+function readEdit(x: unknown, total: number, passes: number): Edit {
   const o = object(x);
-  const slot = () => {
-    const place = number(o.slot, 0, total - 1);
-    if (!Number.isInteger(place)) throw new Broken();
-    return place;
-  };
+  const slot = () => whole(o.slot, total - 1);
+  // The first saved beats don't have it yet. There, edits came after every pass.
+  const after = o.after === undefined ? passes : whole(o.after, passes);
   switch (o.kind) {
-    case 'delete': return { kind: 'delete', hit: text(o.hit) };
-    case 'move': return { kind: 'move', hit: text(o.hit), slot: slot() };
-    case 'vel': return { kind: 'vel', hit: text(o.hit), vel: vel(o.vel) };
-    case 'add': return { kind: 'add', id: text(o.id), drum: drum(o.drum), slot: slot(), vel: vel(o.vel) };
+    case 'delete': return { kind: 'delete', hit: text(o.hit), after };
+    case 'move': return { kind: 'move', hit: text(o.hit), slot: slot(), after };
+    case 'vel': return { kind: 'vel', hit: text(o.hit), vel: vel(o.vel), after };
+    case 'add': return { kind: 'add', id: text(o.id), drum: drum(o.drum), slot: slot(), vel: vel(o.vel), after };
     default: throw new Broken();
   }
 }
@@ -75,11 +79,12 @@ function readEdit(x: unknown, total: number): Edit {
 function readLoop(x: unknown, perBeat: PerBeat): Loop {
   const o = object(x);
   const bars = oneOf<Bars>(o.bars, [2, 4, 8]);
+  const passes = list(o.passes, readPass);
   return {
     id: oneOf(o.id, LOOPS),
     bars,
-    passes: list(o.passes, readPass),
-    edits: list(o.edits, edit => readEdit(edit, totalSlots(bars, perBeat))),
+    passes,
+    edits: list(o.edits, edit => readEdit(edit, totalSlots(bars, perBeat), passes.length)),
   };
 }
 

@@ -33,6 +33,8 @@ export interface Session {
   play(): Promise<void>;
   stop(): void;
   tap(drum: DrumId, vel: number | undefined, perfMs: number): void;
+  /** Turns the sound on, if the browser had it off. */
+  wake(): void;
   /** Changes with the same `name` in a row are undone together. */
   change(fn: (p: Project) => Project, name?: string): void;
   undo(): void;
@@ -291,6 +293,10 @@ export function createSession(o: {
       recorder.tap(drum, vel, perfMs);
     },
 
+    wake() {
+      ensureRunning(ctx).catch(() => {});
+    },
+
     change(fn, name) {
       const { project } = state();
       const next = fn(project);
@@ -355,6 +361,8 @@ export function createSession(o: {
         const next = newest ? loadProject(newest.id, storage) : null;
         if (next) begin(next, next.savedAt);
         else beginNew();
+      } else if (saveFailed) {
+        save(); // there may be room now
       }
       notify();
     },
