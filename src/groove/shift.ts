@@ -20,6 +20,19 @@ export function findShift(times: number[], beat: number, perBeat: PerBeat): numb
   const levels: [length: number, weight: number][] = [[beat, 0.5], [beat / perBeat, 1]];
   if (perBeat === 4) levels.push([beat / 2, 1]);
 
+  // How well the taps line up at a given shift is a sum of cosines per level. Adding
+  // the taps up once per level gives the same result as visiting them for every shift.
+  const waves = levels.map(([length, weight]) => {
+    const turn = TAU / length;
+    let cos = 0;
+    let sin = 0;
+    for (const t of times) {
+      cos += Math.cos(turn * t);
+      sin += Math.sin(turn * t);
+    }
+    return { turn, weight, cos, sin };
+  });
+
   const reach = Math.floor(((beat / 4) * 0.95) / SEARCH_STEP);
   let best = 0;
   let bestScore = -Infinity;
@@ -27,9 +40,7 @@ export function findShift(times: number[], beat: number, perBeat: PerBeat): numb
     const shift = i * SEARCH_STEP;
     // A small penalty keeps the shift near zero when several fit equally well.
     let score = -0.1 * times.length * (shift / 0.2) ** 2;
-    for (const t of times) {
-      for (const [length, weight] of levels) score += weight * Math.cos((TAU * (t - shift)) / length);
-    }
+    for (const w of waves) score += w.weight * (w.cos * Math.cos(w.turn * shift) + w.sin * Math.sin(w.turn * shift));
     if (score > bestScore) {
       bestScore = score;
       best = shift;
