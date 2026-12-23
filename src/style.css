@@ -23,6 +23,8 @@ body {
 
 h1, h2, p, dl, dd { margin: 0; }
 h1 { font-size: clamp(26px, 4vw, 36px); line-height: 1.1; font-weight: 800; }
+h1 small { margin-left: 8px; font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
+h3 { margin: 0; font-size: 17px; font-weight: 700; }
 h2 { font-size: 22px; line-height: 1.2; font-weight: 750; }
 
 button, select, input { font: inherit; color: inherit; }
@@ -65,6 +67,29 @@ main .band { padding-bottom: 28px; }
 .status { min-height: 30px; margin: 14px 0; font-weight: 650; font-size: 18px; }
 
 .play { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 24px 32px; align-items: start; }
+
+/* Windows on top of the page */
+dialog { width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 0; border: 0; border-radius: 16px; background: var(--panel); color: light-dark(#200c07, #ffe8e0); }
+dialog::backdrop { background: rgb(20 6 3 / 0.55); }
+.sheet { display: grid; gap: 14px; padding: 18px 20px 22px; }
+.sheet .plain, .sheet .field input { background: light-dark(#f3e6e1, #3a1a12); }
+.sheet .top { padding: 0; }
+.sheet .check { margin-bottom: -14px; }
+.sheet [aria-pressed=true] { background: var(--mine); color: var(--panel); }
+.message:empty { display: none; }
+.message { font-weight: 650; }
+.hint { color: var(--soft); font-size: 14px; }
+.file { display: inline-flex; align-items: center; cursor: pointer; }
+.file input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.file:focus-within { outline: 3px solid currentColor; outline-offset: 3px; }
+.list, .keys { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.list li { display: flex; gap: 8px; align-items: center; }
+.list span { flex: 1; color: var(--soft); font-size: 14px; overflow-wrap: anywhere; }
+.list b { display: block; color: light-dark(#200c07, #ffe8e0); font-size: 16px; }
+.keys { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px 24px; }
+.keys li { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+.question { display: grid; gap: 10px; padding: 14px; border: 2px solid currentColor; border-radius: 12px; font-weight: 650; }
+.warning { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-top: 12px; padding: 12px 16px; border-radius: 12px; background: var(--ink); color: var(--bg); font-weight: 650; }
 
 /* Six rubber pads */
 .pads { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }

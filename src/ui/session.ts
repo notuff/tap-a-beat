@@ -5,7 +5,9 @@ import { PLAIN_VEL, resolveLoop } from '../groove/resolve.ts';
 import { createRecorder, type RecStatus, type StopReason } from '../recorder.ts';
 import { createHistory } from '../store/history.ts';
 import { newId, newProject } from '../store/project.ts';
-import { loadProject, loadSettings, saveProject, saveSettings, type Settings } from '../store/storage.ts';
+import {
+  deleteProject, fromFile, listProjects, loadProject, loadSettings, saveProject, saveSettings, type Settings,
+} from '../store/storage.ts';
 import type { DrumId, Loop, PlayHit, Project, Tap } from '../types.ts';
 
 export interface SessionState {
@@ -37,7 +39,16 @@ export interface Session {
   redo(): void;
   setExact(exact: boolean): void;
   setSettings(patch: Partial<Settings>): void;
+  newProject(): void;
+  openProject(id: string): void;
+  renameProject(name: string): void;
+  copyProject(): void;
+  deleteProject(id: string): void;
+  /** Opens the text of a saved file. When it can't, nothing changes and `message` says why. */
+  openFile(text: string): { ok: boolean; message?: string };
   pageHidden(): void;
+  /** Milliseconds between a tap and its sound, as the browser reports it. Null while the sound is off. */
+  soundDelay(): number | null;
   /** Where in the loop you are hearing now, from 0 to 1. Null when nothing plays. */
   placeNow(): number | null;
   /** Moves a recording along. A timer calls this while recording. */
@@ -58,14 +69,23 @@ export function createSession(o: {
 }): Session {
   const { ctx, player, storage } = o;
   let settings = loadSettings(storage);
+
+  /** "Beat 1", or the first number that is free. */
+  const emptyProject = (): Project => {
+    const taken = new Set(listProjects(storage).map(p => p.name));
+    let n = 1;
+    while (taken.has(`Beat ${n}`)) n++;
+    return newProject(o.now(), `Beat ${n}`);
+  };
+
   const stored = settings.openProject ? loadProject(settings.openProject, storage) : null;
-  const opened = stored ?? newProject(o.now());
+  const opened = stored ?? emptyProject();
 
   // Undo is about the beat. Its name and where it is saved are not part of that.
   let file = { id: opened.id, name: opened.name, savedAt: opened.savedAt };
   /** When this project was last saved or opened here, to notice changes from another tab. */
   let lastSeen = stored ? stored.savedAt : null;
-  const history = createHistory(opened);
+  let history = createHistory(opened);
 
   let mode: SessionState['mode'] = 'idle';
   let status = '';
@@ -129,6 +149,21 @@ export function createSession(o: {
     player.stop();
     mode = 'idle';
   };
+
+  /** Puts another project on screen. `seen` is when it was saved, or null when it is not saved yet. */
+  const begin = (project: Project, seen: number | null) => {
+    if (mode === 'recording') recorder.cancel('cancelled');
+    halt();
+    file = { id: project.id, name: project.name, savedAt: project.savedAt };
+    lastSeen = seen;
+    history = createHistory(project);
+    exact = false;
+    saveFailed = false;
+    status = '';
+    storeSettings({ openProject: seen === null ? null : project.id });
+  };
+
+  const beginNew = () => begin(emptyProject(), null);
 
   const startPlaying = () => {
     mode = 'playing';
@@ -286,9 +321,67 @@ export function createSession(o: {
       notify();
     },
 
+    newProject() {
+      beginNew();
+      notify();
+    },
+
+    openProject(id) {
+      const project = loadProject(id, storage);
+      if (project) begin(project, project.savedAt);
+      else status = 'That beat is not in this browser any more.';
+      notify();
+    },
+
+    renameProject(name) {
+      const trimmed = name.trim();
+      if (!trimmed || trimmed === file.name) return;
+      file = { ...file, name: trimmed };
+      save();
+      notify();
+    },
+
+    copyProject() {
+      const { project } = state();
+      begin({ ...project, id: newId(), name: `${project.name} (copy)` }, null);
+      save();
+      notify();
+    },
+
+    deleteProject(id) {
+      deleteProject(id, storage);
+      if (id === file.id) {
+        const [newest] = listProjects(storage);
+        const next = newest ? loadProject(newest.id, storage) : null;
+        if (next) begin(next, next.savedAt);
+        else beginNew();
+      }
+      notify();
+    },
+
+    openFile(text) {
+      const result = fromFile(text);
+      if (!result.ok) {
+        const message = result.why === 'newer'
+          ? 'This file was made with a newer version of Tap a beat.'
+          : "This file can't be read. Nothing was changed.";
+        return { ok: false, message };
+      }
+      const { project } = result;
+      const here = loadProject(project.id, storage);
+      const differs = here !== null && here.savedAt !== project.savedAt;
+      begin(differs ? { ...project, id: newId(), name: `${project.name} (copy)` } : project, differs ? null : project.savedAt);
+      save();
+      if (differs) status = 'You already have another version of this beat here, so the file is opened as a copy.';
+      notify();
+      return { ok: true };
+    },
+
     pageHidden() {
       if (mode === 'recording') recorder.cancel('hidden');
     },
+
+    soundDelay: () => (ctx.state === 'running' ? soundDelayMs(ctx) : null),
 
     placeNow: () => player.placeAt(ctx.currentTime - soundDelayMs(ctx) / 1000),
 

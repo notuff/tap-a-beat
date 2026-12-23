@@ -1,8 +1,11 @@
-import { useCallback, useEffect, useReducer } from 'preact/hooks';
+import { useCallback, useEffect, useReducer, useState } from 'preact/hooks';
 import { attachKeys, keyBelongsTo, type OnTap } from '../input/keys.ts';
 import { LoopGrid } from './LoopGrid.tsx';
 import { flashPad, Pads } from './Pads.tsx';
+import { ProjectMenu } from './ProjectMenu.tsx';
+import { saveToFile } from './save-file.ts';
 import type { Session } from './session.ts';
+import { Settings } from './Settings.tsx';
 import { TidyPanel } from './TidyPanel.tsx';
 import { Transport } from './Transport.tsx';
 
@@ -11,7 +14,7 @@ const FIRST_STEPS = 'Press Record, wait for four clicks, then tap along with the
 /** Enter records, Escape stops, Ctrl+Z and Ctrl+Y undo and redo. */
 function attachShortcuts(session: Session): () => void {
   const onKeyDown = (e: KeyboardEvent) => {
-    if (e.repeat || e.defaultPrevented) return;
+    if (e.repeat || e.defaultPrevented || document.querySelector('dialog[open]')) return;
     const el = document.activeElement;
     if ((e.ctrlKey || e.metaKey) && !e.altKey) {
       const key = e.key.toLowerCase();
@@ -38,6 +41,7 @@ function releaseFocus(): void {
 }
 
 export function App({ session }: { session: Session }) {
+  const [open, setOpen] = useState<'projects' | 'settings' | null>(null);
   const [, redraw] = useReducer((n: number, _: void) => n + 1, 0);
   useEffect(() => session.subscribe(() => redraw()), [session]);
 
@@ -62,18 +66,40 @@ export function App({ session }: { session: Session }) {
 
   const state = session.state();
   const recording = state.mode === 'recording';
-  const message = state.status || (state.loop.passes.length ? '' : FIRST_STEPS);
+  const hasPass = state.loop.passes.length > 0;
+
+  // Ask the browser not to clear our storage, but only once there is something to keep.
+  useEffect(() => {
+    if (hasPass) navigator.storage?.persist?.().catch(() => {});
+  }, [hasPass]);
+
+  useEffect(() => {
+    if (!state.saveFailed) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    addEventListener('beforeunload', warn);
+    return () => removeEventListener('beforeunload', warn);
+  }, [state.saveFailed]);
+
+  const message = state.status || (hasPass ? '' : FIRST_STEPS);
 
   return (
     <>
       <header class="band">
         <div class="in top">
-          <h1>Tap a beat</h1>
+          <h1>Tap a beat <small>{state.project.name}</small></h1>
           <div class="tools">
             <button type="button" class="plain" disabled={!state.canUndo} onClick={() => session.undo()}>Undo</button>
             <button type="button" class="plain" disabled={!state.canRedo} onClick={() => session.redo()}>Redo</button>
+            <button type="button" class="plain" onClick={() => setOpen('projects')}>Projects</button>
+            <button type="button" class="plain" onClick={() => setOpen('settings')}>Settings</button>
           </div>
         </div>
+        {state.saveFailed && (
+          <div class="in warning" role="alert">
+            <p>Your browser won't save this beat. Use Save to file to keep it.</p>
+            <button type="button" class="plain" onClick={() => saveToFile(state.project)}>Save to file</button>
+          </div>
+        )}
       </header>
       <main>
         <section class="band" aria-label="Tap">
@@ -92,6 +118,8 @@ export function App({ session }: { session: Session }) {
           <div class="in"><LoopGrid session={session} state={state} /></div>
         </section>
       </main>
+      {open === 'projects' && <ProjectMenu session={session} state={state} onClose={() => setOpen(null)} />}
+      {open === 'settings' && <Settings session={session} state={state} onClose={() => setOpen(null)} />}
     </>
   );
 }

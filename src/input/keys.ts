@@ -9,8 +9,11 @@ export type KeyMap = Record<DrumId, string>;
 export const defaultKeys: KeyMap = { kick: 'Space', snare: 'KeyF', clap: 'KeyD', hat: 'KeyJ', openhat: 'KeyK', tom: 'KeyL' };
 
 const ACCENT = 1;
-/** Keys that record, stop and move around the page. */
-const RESERVED = new Set(['Enter', 'NumpadEnter', 'Escape', 'Tab', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']);
+/** Keys that record, stop and move around the page, and keys that only work together with others. */
+const RESERVED = new Set([
+  'Enter', 'NumpadEnter', 'Escape', 'Tab', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'CapsLock',
+  'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'MetaLeft', 'MetaRight',
+]);
 const TYPING = 'select, textarea, input:not([type=range]):not([type=checkbox]):not([type=radio]):not([type=button])';
 const PRESSABLE = 'button, summary, a[href], input[type=checkbox], input[type=radio], input[type=button]';
 
@@ -25,6 +28,7 @@ export function rebind(map: KeyMap, drum: DrumId, code: string): KeyMap | null {
 
 /** True when the focused element should get this key instead of the page. */
 export function keyBelongsTo(el: Element | null, code: string): boolean {
+  if (document.querySelector('dialog[open]')) return true;
   if (!el) return false;
   if (el.matches(TYPING)) return true;
   if (code === 'Space' && el.matches('[role=gridcell]')) return false; // Enter does the work there

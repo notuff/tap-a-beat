@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from 'bun:test';
 import type { LoopState } from '../src/audio/player.ts';
 import { addEdit } from '../src/store/project.ts';
-import { loadProject, loadSettings } from '../src/store/storage.ts';
+import { listProjects, loadProject, loadSettings, toFile } from '../src/store/storage.ts';
 import { createSession, type Session } from '../src/ui/session.ts';
 import type { DrumId } from '../src/types.ts';
 import { MemoryStorage } from './memory-storage.ts';
@@ -297,6 +297,144 @@ describe('saving', () => {
     session.change(p => ({ ...p, bpm: 100 }));
     expect(session.state().saveFailed).toBe(false);
   });
+});
+
+describe('projects', () => {
+  const names = () => listProjects(storage).map(p => p.name);
+
+  test('a new one gets the next free name and leaves the old one saved', async () => {
+    await record([KICKS]);
+    session.newProject();
+    expect(session.state()).toMatchObject({ mode: 'idle', canUndo: false, project: { name: 'Beat 2', loops: [{ passes: [] }] } });
+    expect(player.playing).toBeNull();
+    expect(names()).toEqual(['Beat 1']);
+  });
+
+  test('opening one brings its beat back, also after a reload', async () => {
+    await record([KICKS]);
+    const { id } = session.state().project;
+    session.newProject();
+    await record([SNARES]);
+    session.openProject(id);
+    expect(session.state().project).toMatchObject({ id, name: 'Beat 1' });
+    expect(session.state().canUndo).toBe(false);
+    session = open();
+    expect(session.state().project.id).toBe(id);
+  });
+
+  test('opening one during a recording cancels that first', async () => {
+    await record([KICKS]);
+    const { id } = session.state().project;
+    session.newProject();
+    await session.record();
+    session.openProject(id);
+    expect(session.state().mode).toBe('idle');
+    ctx.currentTime += 60;
+    session.tick();
+    expect(loopA().passes).toHaveLength(1);
+  });
+
+  test('one that is gone changes nothing', async () => {
+    await record([KICKS]);
+    const before = session.state().project;
+    session.openProject('nope');
+    expect(session.state().project).toEqual(before);
+    expect(session.state().status).toBe('That beat is not in this browser any more.');
+  });
+
+  test('renaming', async () => {
+    await record([KICKS]);
+    session.renameProject('  My groove ');
+    expect(session.state().project.name).toBe('My groove');
+    expect(names()).toEqual(['My groove']);
+    session.renameProject('   ');
+    expect(session.state().project.name).toBe('My groove');
+    session.undo();
+    expect(session.state().project.name).toBe('My groove');
+  });
+
+  test('copying continues in the copy', async () => {
+    await record([KICKS]);
+    const { id } = session.state().project;
+    session.copyProject();
+    expect(session.state().project.name).toBe('Beat 1 (copy)');
+    expect(session.state().project.id).not.toBe(id);
+    expect(names().sort()).toEqual(['Beat 1', 'Beat 1 (copy)']);
+  });
+
+  test('deleting the open one opens the newest other one, or a new one', async () => {
+    await record([KICKS]);
+    session.newProject();
+    await record([SNARES]);
+    session.deleteProject(session.state().project.id);
+    expect(session.state()).toMatchObject({ mode: 'idle', project: { name: 'Beat 1' } });
+    session.deleteProject(session.state().project.id);
+    expect(names()).toEqual([]);
+    expect(loopA().passes).toEqual([]);
+  });
+
+  test('deleting another one leaves the open one alone', async () => {
+    await record([KICKS]);
+    const { id } = session.state().project;
+    session.newProject();
+    await record([SNARES]);
+    const before = session.state().project;
+    session.deleteProject(id);
+    expect(session.state().project).toEqual(before);
+    expect(names()).toEqual(['Beat 2']);
+  });
+
+  test('changed in another tab: this version becomes a copy and says so', async () => {
+    await record([KICKS]);
+    const other = open();
+    other.change(p => ({ ...p, bpm: 140 }));
+    session.change(p => ({ ...p, bpm: 70 }));
+    expect(session.state().status).toBe('This beat was also changed in another tab, so your version is saved as a copy.');
+    expect(session.state().project).toMatchObject({ name: 'Beat 1 (copy)', bpm: 70 });
+    session.change(p => ({ ...p, bpm: 71 }));
+    expect(listProjects(storage)).toHaveLength(2);
+  });
+});
+
+describe('files', () => {
+  test('a saved file opens again on another device', async () => {
+    await record([KICKS, SNARES]);
+    const { project } = session.state();
+    storage = new MemoryStorage();
+    session = open();
+    expect(session.openFile(toFile(project))).toEqual({ ok: true });
+    expect(session.state().project.loops).toEqual(project.loops);
+    expect(listProjects(storage).map(p => p.name)).toEqual(['Beat 1']);
+  });
+
+  test('a file of a beat that has changed here opens as a copy', async () => {
+    await record([KICKS]);
+    const file = toFile(session.state().project);
+    session.change(p => ({ ...p, bpm: 120 }));
+    expect(session.openFile(file)).toEqual({ ok: true });
+    expect(session.state()).toMatchObject({
+      project: { name: 'Beat 1 (copy)', bpm: 95 },
+      status: 'You already have another version of this beat here, so the file is opened as a copy.',
+    });
+    expect(listProjects(storage)).toHaveLength(2);
+  });
+
+  test.each([
+    ['{"version":2}', 'This file was made with a newer version of Tap a beat.'],
+    ['nope', "This file can't be read. Nothing was changed."],
+  ])('%s is refused and the open project stays', async (text, message) => {
+    await record([KICKS]);
+    const before = session.state().project;
+    expect(session.openFile(text)).toEqual({ ok: false, message });
+    expect(session.state().project).toEqual(before);
+    expect(session.state().mode).toBe('playing');
+  });
+});
+
+test('tells the sound delay only once sound is on', () => {
+  expect(session.soundDelay()).toBe(0);
+  ctx.state = 'suspended';
+  expect(session.soundDelay()).toBeNull();
 });
 
 test('tells the screen about every change, until it stops listening', async () => {

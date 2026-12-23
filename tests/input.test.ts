@@ -54,6 +54,11 @@ describe('keyboard', () => {
     expect(press('KeyQ').defaultPrevented).toBe(false);
     expect(taps).toEqual([]);
   });
+  test('nothing drums while a window is open on top of the page', () => {
+    document.body.innerHTML = '<dialog open></dialog>';
+    press('KeyF');
+    expect(taps).toEqual([]);
+  });
   for (const html of ['<input type="number">', '<input type="text">', '<select></select>', '<textarea></textarea>']) {
     test(`typing in ${html} does not drum`, () => {
       press('KeyF', {}, focus(html));
@@ -105,7 +110,7 @@ describe('rebind', () => {
     expect(map.kick).toBe('KeyL');
   });
   test('refuses keys the page needs', () => {
-    for (const code of ['Enter', 'NumpadEnter', 'Escape', 'Tab', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']) {
+    for (const code of ['Enter', 'NumpadEnter', 'Escape', 'Tab', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'ShiftLeft', 'ControlRight', 'AltLeft', 'MetaLeft', 'CapsLock']) {
       expect(rebind(defaultKeys, 'tom', code)).toBeNull();
     }
   });
