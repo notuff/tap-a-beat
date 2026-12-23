@@ -1,0 +1,93 @@
+import { useCallback, useEffect, useReducer } from 'preact/hooks';
+import { attachKeys, keyBelongsTo, type OnTap } from '../input/keys.ts';
+import { flashPad, Pads } from './Pads.tsx';
+import type { Session } from './session.ts';
+import { TidyPanel } from './TidyPanel.tsx';
+import { Transport } from './Transport.tsx';
+
+const FIRST_STEPS = 'Press Record, wait for four clicks, then tap along with the keys shown or your fingers.';
+
+/** Enter records, Escape stops, Ctrl+Z and Ctrl+Y undo and redo. */
+function attachShortcuts(session: Session): () => void {
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.repeat || e.defaultPrevented) return;
+    const el = document.activeElement;
+    if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+      const key = e.key.toLowerCase();
+      if (el?.matches('input[type=text], input[type=number], textarea')) return;
+      if (key === 'y' || (key === 'z' && e.shiftKey)) session.redo();
+      else if (key === 'z') session.undo();
+      else return;
+      e.preventDefault();
+    } else if (e.key === 'Escape') {
+      session.stop();
+    } else if (e.key === 'Enter' && !e.altKey && !keyBelongsTo(el, e.code)) {
+      e.preventDefault();
+      session.record();
+    }
+  };
+  addEventListener('keydown', onKeyDown);
+  return () => removeEventListener('keydown', onKeyDown);
+}
+
+/** After a mouse click a button keeps the focus, and then the Space for the kick would press it again. */
+function releaseFocus(): void {
+  const el = document.activeElement;
+  if (el instanceof HTMLElement && el.matches('button, summary, select, input[type=checkbox]') && !el.matches(':focus-visible')) el.blur();
+}
+
+export function App({ session }: { session: Session }) {
+  const [, redraw] = useReducer((n: number, _: void) => n + 1, 0);
+  useEffect(() => session.subscribe(() => redraw()), [session]);
+
+  const onTap = useCallback<OnTap>((drum, vel, ms) => {
+    session.tap(drum, vel, ms);
+    flashPad(drum);
+  }, [session]);
+
+  useEffect(() => {
+    const onVisibility = () => { if (document.hidden) session.pageHidden(); };
+    const detach = [attachKeys(window, () => session.state().settings.keys, onTap), attachShortcuts(session)];
+    document.addEventListener('visibilitychange', onVisibility);
+    document.addEventListener('click', releaseFocus);
+    document.addEventListener('change', releaseFocus);
+    return () => {
+      detach.forEach(fn => fn());
+      document.removeEventListener('visibilitychange', onVisibility);
+      document.removeEventListener('click', releaseFocus);
+      document.removeEventListener('change', releaseFocus);
+    };
+  }, [session, onTap]);
+
+  const state = session.state();
+  const recording = state.mode === 'recording';
+  const message = state.status || (state.loop.passes.length ? '' : FIRST_STEPS);
+
+  return (
+    <>
+      <header class="band">
+        <div class="in top">
+          <h1>Tap a beat</h1>
+          <div class="tools">
+            <button type="button" class="plain" disabled={!state.canUndo} onClick={() => session.undo()}>Undo</button>
+            <button type="button" class="plain" disabled={!state.canRedo} onClick={() => session.redo()}>Redo</button>
+          </div>
+        </div>
+      </header>
+      <main>
+        <section class="band" aria-label="Tap">
+          <div class="in">
+            <Transport session={session} state={state} />
+            {/* The beat count is for the eyes only: read out loud it would talk through the recording. */}
+            <p class="status" aria-hidden={recording}>{message}</p>
+            <p class="unseen" role="status">{recording ? 'Recording' : message}</p>
+            <div class="play">
+              <Pads settings={state.settings} onTap={onTap} />
+              <TidyPanel session={session} state={state} />
+            </div>
+          </div>
+        </section>
+      </main>
+    </>
+  );
+}

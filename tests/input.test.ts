@@ -1,6 +1,6 @@
 import './dom.ts';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { attachKeys, defaultKeys, rebind } from '../src/input/keys.ts';
+import { attachKeys, defaultKeys, keyLabel, rebind } from '../src/input/keys.ts';
 import { attachPads } from '../src/input/pads.ts';
 import type { DrumId } from '../src/types.ts';
 
@@ -95,6 +95,13 @@ describe('rebind', () => {
       expect(rebind(defaultKeys, 'tom', code)).toBeNull();
     }
   });
+});
+
+test('keyLabel shows the letter, or what the keyboard itself typed', () => {
+  expect(keyLabel('Space', {})).toBe('Space');
+  expect(keyLabel('KeyF', {})).toBe('F');
+  expect(keyLabel('Digit4', {})).toBe('4');
+  expect(keyLabel('KeyQ', { KeyQ: 'A' })).toBe('A');
 });
 
 describe('pads', () => {

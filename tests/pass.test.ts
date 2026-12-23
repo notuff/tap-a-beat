@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { loopNotes, makePass, totalSlots } from '../src/groove/pass.ts';
+import { addReference, loopNotes, makePass, totalSlots } from '../src/groove/pass.ts';
 import type { Bars, DrumId, Edit, Loop, Pass, Tap } from '../src/types.ts';
 
 const stepAt = (bpm: number) => 60 / bpm / 4;
@@ -40,9 +40,39 @@ describe('makePass', () => {
     expect(pass.shiftFrom).toBe('remembered');
   });
 
+  test('a remembered shift that cannot be right is not used', () => {
+    // Remembered with Bluetooth headphones, now on speakers: it would put every hit one place too early.
+    const pass = makePass('p2', snares, { ...at95, remembered: 0.25 });
+    expect(pass.shiftFrom).toBe('self');
+    expect(loopNotes(loop(2, [pass]), 4).map(n => n.slot)).toEqual([4, 12, 20, 28]);
+  });
+
+  test('but one very late tap does not discard it', () => {
+    const pass = makePass('p2', taps('snare', [4], 0.13), { ...at95, remembered: 0.06 });
+    expect(pass.shiftFrom).toBe('remembered');
+  });
+
   test('keeps the taps exactly as tapped', () => {
     const before = structuredClone(snares);
     expect(makePass('p1', snares, at95).taps).toEqual(before);
+  });
+});
+
+describe('addReference', () => {
+  test('a layer that was centred on itself gets the shift once a kick shows it', () => {
+    const [snare] = addReference([makePass('p1', snares, at95)], 0.06, 4);
+    expect(snare.shiftFrom).toBe('remembered');
+    expect(loopNotes(loop(2, [snare]), 4)[0].dev).toBeCloseTo(0.02, 3);
+  });
+
+  test('passes that already have a reference stay as they are', () => {
+    const pass = makePass('p1', taps('kick', [0, 8, 16, 24], 0.03), at95);
+    expect(addReference([pass], 0.06, 4)[0]).toBe(pass);
+  });
+
+  test('and so does one that the shift does not fit', () => {
+    const pass = makePass('p1', snares, at95);
+    expect(addReference([pass], 0.25, 4)[0]).toBe(pass);
   });
 });
 

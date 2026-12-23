@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "tap-a-beat", "runtimeExecutable": "bun", "runtimeArgs": ["./index.html", "--port=8780"], "port": 8780 }
+  ]
+}

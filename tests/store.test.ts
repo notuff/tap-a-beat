@@ -7,16 +7,8 @@ import {
   defaultSettings, deleteProject, fromFile, listProjects, loadProject, loadSettings, saveProject, saveSettings, toFile,
 } from '../src/store/storage.ts';
 import type { Edit, Project } from '../src/types.ts';
+import { MemoryStorage } from './memory-storage.ts';
 
-class MemoryStorage implements Storage {
-  private items = new Map<string, string>();
-  get length() { return this.items.size; }
-  key(i: number) { return [...this.items.keys()][i] ?? null; }
-  getItem(k: string) { return this.items.get(k) ?? null; }
-  setItem(k: string, v: string) { this.items.set(k, v); }
-  removeItem(k: string) { this.items.delete(k); }
-  clear() { this.items.clear(); }
-}
 const failing = (): never => { throw new Error('blocked'); };
 const throwingStorage: Storage = { length: 1, key: failing, getItem: failing, setItem: failing, removeItem: failing, clear: failing };
 

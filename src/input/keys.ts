@@ -43,3 +43,6 @@ export function attachKeys(target: EventTarget, getMap: () => KeyMap, onTap: OnT
   target.addEventListener('keydown', onKeyDown);
   return () => target.removeEventListener('keydown', onKeyDown);
 }
+
+/** What to print on a pad. `names` holds what the user's own keyboard typed, for layouts such as AZERTY. */
+export const keyLabel = (code: string, names: Record<string, string>): string => names[code] ?? code.replace(/^(Key|Digit)/, '');

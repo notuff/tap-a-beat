@@ -3,6 +3,15 @@ import { findShift, median } from './shift.ts';
 
 export const totalSlots = (bars: Bars, perBeat: PerBeat): number => bars * 4 * perBeat;
 
+/** From this many taps on, a pass itself shows well enough where the grid is to doubt another shift. */
+const ENOUGH_TO_DOUBT = 4;
+
+/**
+ * Two shifts of the same player on the same device are close together. Further apart than this,
+ * something else changed, such as the headphones, and hits would land on the wrong place.
+ */
+const areAlike = (a: number, b: number, step: number): boolean => Math.abs(a - b) < step / 3;
+
 /**
  * Stores one recorded round. Only differences between drums can be heard, so the
  * kick is the reference. A layer without a kick uses the shift remembered from an
@@ -17,12 +26,24 @@ export function makePass(
   const step = beat / perBeat;
   const kicks = taps.filter(tap => tap.drum === 'kick');
   const hasReference = kicks.length >= 2;
-  if (!hasReference && remembered !== undefined) return { id, bpm, taps, shift: remembered, shiftFrom: 'remembered' };
 
   const rough = findShift(taps.map(tap => tap.t), beat, perBeat);
   const deviation = (tap: Tap) => tap.t - rough - Math.round((tap.t - rough) / step) * step;
-  const shift = rough + median((hasReference ? kicks : taps).map(deviation));
-  return { id, bpm, taps, shift, shiftFrom: hasReference ? 'kick' : 'self' };
+  const own = rough + median((hasReference ? kicks : taps).map(deviation));
+
+  if (hasReference) return { id, bpm, taps, shift: own, shiftFrom: 'kick' };
+  if (remembered !== undefined && (taps.length < ENOUGH_TO_DOUBT || areAlike(remembered, own, step))) {
+    return { id, bpm, taps, shift: remembered, shiftFrom: 'remembered' };
+  }
+  return { id, bpm, taps, shift: own, shiftFrom: 'self' };
+}
+
+/** Once a kick has shown the real shift, passes that were centred on themselves can use it too. */
+export function addReference(passes: Pass[], shift: number, perBeat: PerBeat): Pass[] {
+  return passes.map(pass => {
+    const step = 60 / pass.bpm / perBeat;
+    return pass.shiftFrom === 'self' && areAlike(pass.shift, shift, step) ? { ...pass, shift, shiftFrom: 'remembered' } : pass;
+  });
 }
 
 function passNotes(pass: Pass, total: number, perBeat: PerBeat): Note[] {

@@ -1,0 +1,302 @@
+import { beforeEach, describe, expect, test } from 'bun:test';
+import type { LoopState } from '../src/audio/player.ts';
+import { loadProject, loadSettings } from '../src/store/storage.ts';
+import { createSession, type Session } from '../src/ui/session.ts';
+import type { DrumId } from '../src/types.ts';
+import { MemoryStorage } from './memory-storage.ts';
+
+const BEAT = 60 / 95;
+const STEP = BEAT / 4;
+
+/** Keeps what the session asks for, and plays nothing. */
+class FakePlayer {
+  hits: [DrumId, number][] = [];
+  clicks: number[] = [];
+  playing: { get: () => LoopState; start: number } | null = null;
+  hit(drum: DrumId, vel: number) { this.hits.push([drum, vel]); }
+  click(at: number) { this.clicks.push(at); }
+  loop(get: () => LoopState, start: number) { this.playing = { get, start }; }
+  stop() { this.playing = null; this.clicks = []; }
+}
+
+let ctx: { currentTime: number; state: AudioContextState; resume(): Promise<void> };
+let player: FakePlayer;
+let storage: MemoryStorage;
+let wallClock: number;
+let session: Session;
+
+const open = () => createSession({ ctx, player, storage, now: () => ++wallClock });
+beforeEach(() => {
+  ctx = { currentTime: 1, state: 'running', resume: async () => { ctx.state = 'running'; } };
+  player = new FakePlayer();
+  storage = new MemoryStorage();
+  wallClock = 1000;
+  session = open();
+});
+
+const loopA = () => session.state().project.loops[0];
+const FIRST_BEAT = 0.2 + 4 * BEAT;
+
+/** Records one pass of the four-bar loop. `late` is the sound and reaction delay of the whole pass. */
+async function record(beats: [DrumId, number[], late?: number][], late = 0.05) {
+  await session.record();
+  const t0 = ctx.currentTime + FIRST_BEAT;
+  const taps = beats.flatMap(([drum, slots, own = 0]) => slots.map(slot => ({ drum, at: t0 + slot * STEP + late + own })));
+  for (const tap of taps.sort((a, b) => a.at - b.at)) {
+    ctx.currentTime = tap.at;
+    session.tick();
+    session.tap(tap.drum, undefined, performance.now());
+  }
+  ctx.currentTime = t0 + 64 * STEP + 0.3;
+  session.tick();
+}
+const KICKS: [DrumId, number[]] = ['kick', [0, 8, 16, 24, 32, 40, 48, 56]];
+const SNARES: [DrumId, number[], number] = ['snare', [4, 12, 20, 28, 36, 44, 52, 60], 0.02];
+
+describe('recording', () => {
+  test('counts in with clicks and keeps clicking', async () => {
+    await session.record();
+    expect(session.state().mode).toBe('recording');
+    expect(player.clicks).toHaveLength(4 + 16);
+    expect(player.clicks[0]).toBeCloseTo(1.2, 6);
+    expect(player.playing).toBeNull();
+    session.tick();
+    expect(session.state().status).toBe('Get ready: 4');
+    ctx.currentTime += FIRST_BEAT + 5.5 * BEAT;
+    session.tick();
+    expect(session.state().status).toBe('Recording: bar 2 of 4, beat 2');
+  });
+
+  test('a finished pass is added, saved and starts playing', async () => {
+    await record([KICKS, SNARES]);
+    expect(loopA().passes).toHaveLength(1);
+    expect(loopA().passes[0].taps).toHaveLength(16);
+    expect(session.state().mode).toBe('playing');
+    expect(player.playing!.get().hits).toHaveLength(16);
+    expect(loadProject(session.state().project.id, storage)!.loops[0].passes).toHaveLength(1);
+  });
+
+  test('a second pass plays the loop meanwhile and adds a layer', async () => {
+    await record([KICKS]);
+    await session.record();
+    expect(player.playing!.start).toBeCloseTo(ctx.currentTime + FIRST_BEAT, 6);
+    expect(player.playing!.get().hits).toHaveLength(8);
+    session.stop();
+    await record([SNARES]);
+    expect(loopA().passes).toHaveLength(2);
+    expect(player.playing!.get().hits).toHaveLength(16);
+  });
+
+  test('the loop does not start over when a layer is done', async () => {
+    await record([KICKS]);
+    await session.record();
+    const { start } = player.playing!;
+    session.tap('hat', undefined, performance.now());
+    ctx.currentTime = start + 0.5;
+    session.tap('hat', undefined, performance.now());
+    ctx.currentTime = start + 64 * STEP + 0.3;
+    session.tick();
+    expect(loopA().passes).toHaveLength(2);
+    expect(player.playing!.start).toBe(start);
+  });
+
+  test('two hits are too few: nothing is kept', async () => {
+    await record([['kick', [0, 8]]]);
+    expect(loopA().passes).toHaveLength(0);
+    expect(session.state()).toMatchObject({ mode: 'idle', status: 'I heard fewer than three hits, so nothing was kept. Try again?' });
+    expect(session.state().canUndo).toBe(false);
+  });
+
+  test('an empty layer leaves the loop as it was, and playing', async () => {
+    await record([KICKS]);
+    await record([]);
+    expect(loopA().passes).toHaveLength(1);
+    expect(session.state()).toMatchObject({ mode: 'playing', status: 'I heard no hits, so no layer was added.' });
+  });
+
+  test('pressing Record again cancels', async () => {
+    await record([KICKS]);
+    await session.record();
+    await session.record();
+    expect(session.state()).toMatchObject({ mode: 'idle', status: 'Recording cancelled. Your earlier passes are safe.' });
+    expect(loopA().passes).toHaveLength(1);
+    expect(player.playing).toBeNull();
+  });
+
+  test('leaving the page stops it and says so', async () => {
+    await record([KICKS]);
+    await session.record();
+    session.pageHidden();
+    expect(session.state()).toMatchObject({
+      mode: 'idle',
+      status: 'Recording stopped because you left the page. Your earlier passes are safe.',
+    });
+  });
+
+  test('wakes the sound up first', async () => {
+    ctx.state = 'suspended';
+    await session.record();
+    expect<string>(ctx.state).toBe('running');
+  });
+
+  test('says so when the sound will not start', async () => {
+    ctx.state = 'suspended';
+    ctx.resume = async () => { throw new Error('no sound device'); };
+    await session.record();
+    expect(session.state()).toMatchObject({ mode: 'idle', status: 'The sound could not start. Check your speakers and try again.' });
+  });
+
+  test('stopping while the sound wakes up means no recording', async () => {
+    let wake = () => {};
+    ctx.state = 'suspended';
+    ctx.resume = () => new Promise(resolve => { wake = resolve; });
+    const recording = session.record();
+    session.stop();
+    wake();
+    await recording;
+    expect(session.state().mode).toBe('idle');
+    expect(player.clicks).toEqual([]);
+  });
+});
+
+describe('the reference for layers', () => {
+  test('a pass with kicks is remembered on this device for the next one without', async () => {
+    await record([KICKS], 0.06);
+    expect(loadSettings(storage).lastShift).toBeCloseTo(0.06, 2);
+    await record([SNARES], 0.06);
+    expect(loopA().passes[1]).toMatchObject({ shiftFrom: 'remembered', shift: loadSettings(storage).lastShift! });
+  });
+
+  test('a layer from before the first kick gets it afterwards', async () => {
+    await record([SNARES], 0.06);
+    expect(loopA().passes[0].shiftFrom).toBe('self');
+    await record([KICKS], 0.06);
+    expect(loopA().passes[0].shiftFrom).toBe('remembered');
+    session.undo();
+    expect(loopA().passes).toMatchObject([{ shiftFrom: 'self' }]);
+  });
+});
+
+describe('tapping', () => {
+  test('sounds, with an accent louder', () => {
+    session.tap('kick', undefined, 0);
+    session.tap('snare', 1, 0);
+    expect(player.hits).toEqual([['kick', 0.75], ['snare', 1]]);
+  });
+
+  test('with quiet pads makes no sound but is recorded', async () => {
+    session.setSettings({ quietPads: true });
+    await record([KICKS]);
+    expect(player.hits).toEqual([]);
+    expect(loopA().passes[0].taps).toHaveLength(8);
+  });
+});
+
+describe('playing', () => {
+  test('needs something to play', async () => {
+    await session.play();
+    expect(session.state()).toMatchObject({ mode: 'idle', status: 'Nothing to play yet. Press Record first.' });
+  });
+
+  test('follows the project: slider, exact beat, tempo and click', async () => {
+    await record([KICKS, SNARES]);
+    const snare = () => player.playing!.get().hits.find(h => h.drum === 'snare')!;
+    expect(snare().offset).toBeGreaterThan(0.015);
+    session.setExact(true);
+    expect(snare().offset).toBe(0);
+    session.setExact(false);
+    session.change(p => ({ ...p, bpm: 120 }));
+    expect(player.playing!.get()).toMatchObject({ step: 0.125, length: 8 });
+    expect(player.playing!.get().clickBeats).toBeUndefined();
+    session.setSettings({ clickInPlayback: true });
+    expect(player.playing!.get().clickBeats).toBe(16);
+  });
+
+  test('stop and play again', async () => {
+    await record([KICKS]);
+    session.stop();
+    expect(session.state().mode).toBe('idle');
+    expect(player.playing).toBeNull();
+    await session.play();
+    expect(session.state().mode).toBe('playing');
+  });
+});
+
+describe('undo', () => {
+  test('after two passes leaves the first', async () => {
+    await record([KICKS]);
+    await record([SNARES]);
+    session.undo();
+    expect(loopA().passes).toHaveLength(1);
+    expect(loadProject(session.state().project.id, storage)!.loops[0].passes).toHaveLength(1);
+    session.redo();
+    expect(loopA().passes).toHaveLength(2);
+  });
+
+  test('of the only pass stops playing', async () => {
+    await record([KICKS]);
+    session.undo();
+    expect(session.state()).toMatchObject({ mode: 'idle', canUndo: false, canRedo: true });
+    expect(player.playing).toBeNull();
+  });
+
+  test('a drag of the slider is one step', async () => {
+    await record([KICKS]);
+    for (const tidy of [0.7, 0.6, 0.5]) session.change(p => ({ ...p, tidy }), 'tidy');
+    session.undo();
+    expect(session.state().project.tidy).toBe(0.8);
+    expect(loopA().passes).toHaveLength(1);
+  });
+
+  test('a change that changes nothing is not a step', () => {
+    session.change(p => p);
+    expect(session.state().canUndo).toBe(false);
+  });
+
+  test('waits while recording, and so does the tempo', async () => {
+    await record([KICKS]);
+    await session.record();
+    session.undo();
+    session.change(p => ({ ...p, bpm: 150 }));
+    expect(loopA().passes).toHaveLength(1);
+    expect(session.state().project.bpm).toBe(95);
+  });
+});
+
+describe('saving', () => {
+  test('opens the last project again', async () => {
+    await record([KICKS]);
+    const before = session.state().project;
+    session = open();
+    expect(session.state().project).toEqual(before);
+    expect(session.state().mode).toBe('idle');
+  });
+
+  test('looking around saves nothing', () => {
+    expect(storage.length).toBe(0);
+  });
+
+  test('when it fails, says so and keeps the project', async () => {
+    storage.full = true;
+    await record([KICKS]);
+    expect(session.state().saveFailed).toBe(true);
+    expect(loopA().passes).toHaveLength(1);
+    storage.full = false;
+    session.change(p => ({ ...p, bpm: 100 }));
+    expect(session.state().saveFailed).toBe(false);
+  });
+});
+
+test('tells the screen about every change, until it stops listening', async () => {
+  let calls = 0;
+  const stop = session.subscribe(() => calls++);
+  session.change(p => ({ ...p, bpm: 100 }));
+  expect(calls).toBeGreaterThan(0);
+  const before = session.state();
+  expect(session.state()).toBe(before);
+  stop();
+  calls = 0;
+  session.change(p => ({ ...p, bpm: 110 }));
+  expect(calls).toBe(0);
+  expect(session.state()).not.toBe(before);
+});
