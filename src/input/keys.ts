@@ -14,6 +14,8 @@ const RESERVED = new Set([
   'Enter', 'NumpadEnter', 'Escape', 'Tab', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'CapsLock',
   'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'MetaLeft', 'MetaRight',
 ]);
+/** Milliseconds after the last recorded key in which your hands may still be drumming. */
+const STILL_DRUMMING = 2500;
 const TYPING = 'select, textarea, input:not([type=range]):not([type=checkbox]):not([type=radio]):not([type=button])';
 const PRESSABLE = 'button, summary, a[href], input[type=checkbox], input[type=radio], input[type=button]';
 
@@ -36,8 +38,12 @@ export function keyBelongsTo(el: Element | null, code: string, recording = false
 }
 
 export function attachKeys(target: EventTarget, getMap: () => KeyMap, onTap: OnTap, isRecording = () => false): () => void {
+  let drummingUntil = -Infinity;
   const drumFor = (e: KeyboardEvent): DrumId | undefined => {
-    if (e.ctrlKey || e.metaKey || e.altKey || keyBelongsTo(document.activeElement, e.code, isRecording())) return undefined;
+    // Escape and Enter stop a recording on purpose, and then the hands are free again.
+    if (isRecording()) drummingUntil = e.code === 'Escape' || e.code === 'Enter' ? -Infinity : e.timeStamp + STILL_DRUMMING;
+    const drumming = e.timeStamp < drummingUntil;
+    if (e.ctrlKey || e.metaKey || e.altKey || keyBelongsTo(document.activeElement, e.code, drumming)) return undefined;
     const map = getMap();
     return (Object.keys(map) as DrumId[]).find(d => map[d] === e.code);
   };

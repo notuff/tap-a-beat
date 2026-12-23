@@ -80,6 +80,35 @@ describe('keyboard', () => {
     press('Space', {}, focus('<input type="text">'));
     expect(taps).toHaveLength(1);
   });
+  test('and for a moment after it, because your hands are still drumming', () => {
+    detach();
+    let recording = true;
+    detach = attachKeys(window, () => defaultKeys, onTap, () => recording);
+    const button = focus('<button>Record</button>');
+    const pressAt = (ms: number) => {
+      const e = new KeyboardEvent('keydown', { code: 'Space', bubbles: true, cancelable: true });
+      Object.defineProperty(e, 'timeStamp', { value: ms });
+      button.dispatchEvent(e);
+    };
+    pressAt(1000);
+    recording = false;
+    pressAt(2000);
+    expect(taps).toHaveLength(2);
+    pressAt(4000);
+    expect(taps).toHaveLength(2);
+  });
+  test('but not after stopping it yourself', () => {
+    detach();
+    let recording = true;
+    detach = attachKeys(window, () => defaultKeys, onTap, () => recording);
+    const button = focus('<button>Record</button>');
+    const pressKey = (code: string) => button.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true, cancelable: true }));
+    pressKey('Space');
+    pressKey('Escape');
+    recording = false;
+    pressKey('Space');
+    expect(taps).toHaveLength(1);
+  });
   test('Space on a button that has the focus presses the button', () => {
     const e = press('Space', {}, focus('<button>Play</button>'));
     expect(taps).toEqual([]);
