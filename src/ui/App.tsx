@@ -6,6 +6,7 @@ import { ProjectMenu } from './ProjectMenu.tsx';
 import { saveToFile } from './save-file.ts';
 import type { Session } from './session.ts';
 import { Settings } from './Settings.tsx';
+import { Status } from './Status.tsx';
 import { TidyPanel } from './TidyPanel.tsx';
 import { Transport } from './Transport.tsx';
 
@@ -105,9 +106,7 @@ export function App({ session }: { session: Session }) {
         <section class="band" aria-label="Tap">
           <div class="in">
             <Transport session={session} state={state} />
-            {/* The beat count is for the eyes only: read out loud it would talk through the recording. */}
-            <p class="status" aria-hidden={recording}>{message}</p>
-            <p class="unseen" role="status">{recording ? 'Recording' : message}</p>
+            <Status message={message} recording={recording} />
             <div class="play">
               <Pads settings={state.settings} onTap={onTap} />
               <TidyPanel session={session} state={state} />
