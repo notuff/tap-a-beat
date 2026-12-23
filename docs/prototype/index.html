@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tap a beat</title>
+<meta name="claude:search" content="A drum machine test page. Tap a drum loop on six pads with a computer keyboard or fingers, then hear it as played, on an exact grid, with random wobble, or tidied to your own habit. Strips show how early or late each hit was. Coral ground with black rubber pads. Also: beat maker, finger drumming, quantize, groove, humanize.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@450;600;750&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ff7a5c,#43160d);--ink:light-dark(#200c07,#ffe8e0);--panel:light-dark(#fff,#1c0b07);--soft:light-dark(#6d544c,#cdaea4);--line:light-dark(#dccfca,#4b2f27);--pad:#231a18;--mine:light-dark(#2233cf,#a3aeff);--field:light-dark(#fff,#2a110b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:450 16px/1.5 Archivo,"Segoe UI",sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.in{max-width:1100px;margin:auto}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;font-weight:750;margin:0 0 6px}
+h2{font-size:24px;line-height:1.15;font-weight:750;margin:0 0 4px}
+p{margin:0 0 16px;max-width:66ch}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+#pads{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0}
+#pads button{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;height:clamp(96px,17vw,150px);border:0;border-radius:14px;background:var(--pad);color:#fff;box-shadow:inset 0 2px 0 #57463f,inset 0 -5px 0 #0f0a09,0 6px 0 light-dark(#c74a2e,#210904);display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;padding:12px 14px 16px;font-weight:600;font-size:18px}
+#pads kbd{font:600 15px/1 Archivo,sans-serif;border:1.5px solid #8d7a73;border-radius:6px;padding:6px 9px;color:#f3e6e1}
+#pads .hit{background:#fff;color:#200c07;transform:translateY(4px);box-shadow:inset 0 2px 0 #fff,0 2px 0 light-dark(#c74a2e,#210904)}
+#pads .hit kbd{color:#200c07}
+.row{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:end}
+.row label{display:grid;gap:4px;font-weight:600;font-size:14px}
+.row select,.row input[type=number]{height:46px;border:0;border-radius:10px;background:var(--field);padding:0 12px;font-size:16px}
+.row input[type=number]{width:88px}
+.row .tick{display:flex;align-items:center;gap:8px;height:46px;font-size:16px}
+.tick input{width:22px;height:22px;accent-color:var(--ink)}
+.go{height:52px;border:0;border-radius:12px;padding:0 22px;font-weight:750;font-size:18px;background:var(--ink);color:var(--bg)}
+.go.alt{background:var(--field);color:var(--ink)}
+#say{min-height:28px;margin:14px 0 0;font-weight:600;font-size:18px}
+#out{background:var(--panel)}
+#ways{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:16px 0 14px}
+#ways button{min-height:64px;border:2px solid var(--line);border-radius:12px;background:none;font-weight:600;text-align:left;padding:8px 12px;line-height:1.25}
+#ways button[aria-pressed=true]{background:var(--mine);border-color:var(--mine);color:var(--panel)}
+#ways small{display:block;font-weight:450;font-size:13px}
+#tidyrow{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-weight:600}
+#tidyrow input{flex:1 1 200px;height:44px;accent-color:var(--mine)}
+.key{color:var(--soft);font-size:14px;margin:14px 0 4px}
+.key i{display:inline-block;width:11px;height:11px;border-radius:50%;margin:0 5px 0 0;vertical-align:-1px}
+.key .o{border:2px solid var(--soft)}.key .f{background:var(--mine);margin-left:14px}
+.lane{border-top:1px solid var(--line);padding:10px 0 4px}
+.lane div{display:flex;flex-wrap:wrap;gap:0 12px;justify-content:space-between}
+.lane b{font-weight:750}.lane span{color:var(--soft)}
+svg{display:block;width:100%;height:76px;overflow:visible}
+svg text{font-size:13px;fill:var(--soft)}
+#read{min-height:24px;margin:6px 0 0;color:var(--soft)}
+details{border-top:1px solid var(--line);margin-top:10px;padding-top:10px}summary{cursor:pointer;font-weight:600;min-height:32px}
+.scroll{max-height:320px;overflow:auto}table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:5px 12px 5px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+#lag{margin:0}
+@media(max-width:600px){#ways{grid-template-columns:repeat(2,minmax(0,1fr))}#pads button{padding:10px 11px 14px;font-size:16px}table{font-size:14px}}
+@media(prefers-reduced-motion:reduce){#pads .hit{transform:none}}
+</style>
+</head>
+<body>
+<div class="band"><div class="in">
+  <h1>Tap a beat</h1>
+  <p>Press Record, wait for four clicks, then tap along. Use the keys shown, or your fingers on a touch screen. When the loop ends, it plays back tidied up.</p>
+  <div class="row">
+    <button class="go" id="rec">Record</button>
+    <button class="go alt" id="play">Play</button>
+    <label for="bpm">Tempo<input id="bpm" type="number" min="50" max="180" value="95"></label>
+    <label for="bars">Length<select id="bars"><option value="2">2 bars</option><option value="4" selected>4 bars</option><option value="8">8 bars</option></select></label>
+    <label for="grid">Feel<select id="grid"><option value="4" selected>Straight</option><option value="3">Triplets</option></select></label>
+    <label class="tick" for="click"><input id="click" type="checkbox">Click in playback</label>
+  </div>
+  <div id="pads"></div>
+  <div id="say" role="status"></div>
+</div></div>
+<div class="band" id="out"><div class="in">
+  <h2>Which one sounds like you?</h2>
+  <p id="src"></p>
+  <div id="ways"></div>
+  <div id="tidyrow"><label for="tidy">How much to tidy your feel</label><input id="tidy" type="range" min="0" max="100" value="80"><output id="tidyv" for="tidy">80%</output></div>
+  <p class="key"><i class="o"></i>you played<i class="f"></i>you hear now. The line in the middle is the exact beat.</p>
+  <div id="lanes"></div>
+  <p id="read">Point at a dot to see its timing.</p>
+  <details><summary>All hits in numbers</summary><div class="scroll"><table><thead><tr><th>Hit</th><th>Played</th><th>You hear</th></tr></thead><tbody id="rows"></tbody></table></div></details>
+</div></div>
+<div class="band"><div class="in">
+  <h2>Sound delay on this device</h2>
+  <p id="lag">Hit a pad to find out.</p>
+</div></div>
+<script src="groove.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id), G = Groove;
+const DRUMS = [
+  { id: 'clap', name: 'Clap', code: 'KeyD', key: 'D' }, { id: 'openhat', name: 'Open hat', code: 'KeyK', key: 'K' }, { id: 'tom', name: 'Tom', code: 'KeyL', key: 'L' },
+  { id: 'snare', name: 'Snare', code: 'KeyF', key: 'F' }, { id: 'kick', name: 'Kick', code: 'Space', key: 'Space' }, { id: 'hat', name: 'Hi-hat', code: 'KeyJ', key: 'J' }
+];
+const LANES = ['kick', 'snare', 'clap', 'hat', 'openhat', 'tom'].map(i => DRUMS.find(d => d.id === i));
+const WAYS = [['raw', 'As played', 'Every slip included'], ['grid', 'Exact grid', 'Perfect, like a robot'], ['random', 'Grid + random', 'The usual “humanize”'], ['mine', 'Your feel', 'Habits stay, slips go']];
+let hits = [], take = null, sample = true, way = 'mine', cfg = { bpm: 95, bars: 4, perBeat: 4 };
+let mode = 'idle', t0 = 0, len = 0, loop0 = 0, done = new Set(), live = [], timer = 0, raw = [], openHat = null;
+
+/* ---------- sound: drums are drawn once into memory so a hit starts at once ---------- */
+const AC = window.AudioContext || window.webkitAudioContext, ctx = new AC({ latencyHint: 'interactive' });
+const master = ctx.createGain(); master.gain.value = 0.8; master.connect(ctx.destination);
+const buf = {};
+const noise = c => { const b = c.createBuffer(1, c.sampleRate, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; const s = c.createBufferSource(); s.buffer = b; return s; };
+const fade = (c, at, peak, secs) => { const g = c.createGain(); g.gain.setValueAtTime(peak, at); g.gain.exponentialRampToValueAtTime(0.0005, at + secs); g.connect(c.destination); return g; };
+const tone = (c, type, f1, f2, sweep, peak, secs) => { const o = c.createOscillator(); o.type = type; o.frequency.setValueAtTime(f1, 0); o.frequency.exponentialRampToValueAtTime(f2, sweep); o.connect(fade(c, 0, peak, secs)); o.start(0); };
+const hiss = (c, type, freq, q, at, peak, secs) => { const n = noise(c), f = c.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q; n.connect(f); f.connect(fade(c, at, peak, secs)); n.start(at); };
+const RECIPES = {
+  kick: [0.5, c => { tone(c, 'sine', 160, 46, 0.09, 1, 0.42); hiss(c, 'highpass', 2500, 0.7, 0, 0.18, 0.012); }],
+  snare: [0.3, c => { tone(c, 'triangle', 210, 180, 0.05, 0.6, 0.13); hiss(c, 'highpass', 1600, 0.7, 0, 0.7, 0.2); }],
+  clap: [0.35, c => { hiss(c, 'bandpass', 1400, 1.2, 0, 1, 0.012); hiss(c, 'bandpass', 1400, 1.2, 0.012, 1, 0.012); hiss(c, 'bandpass', 1400, 1.2, 0.024, 1, 0.2); }],
+  hat: [0.1, c => hiss(c, 'highpass', 7500, 0.8, 0, 0.6, 0.055)],
+  openhat: [0.5, c => hiss(c, 'highpass', 7000, 0.8, 0, 0.6, 0.38)],
+  tom: [0.45, c => tone(c, 'sine', 190, 98, 0.16, 0.9, 0.4)],
+  click: [0.06, c => tone(c, 'square', 1500, 1500, 0.01, 0.35, 0.035)],
+  clickhi: [0.06, c => tone(c, 'square', 2200, 2200, 0.01, 0.4, 0.04)]
+};
+const GAIN = { kick: 1, snare: 0.75, clap: 0.7, hat: 0.4, openhat: 0.38, tom: 0.8, click: 0.3, clickhi: 0.35 };
+const ready = Promise.all(Object.entries(RECIPES).map(async ([id, [secs, make]]) => {
+  const c = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, Math.ceil(44100 * secs), 44100); make(c);
+  const b = await c.startRendering(), d = b.getChannelData(0); let top = 0;
+  for (const x of d) top = Math.max(top, Math.abs(x));
+  for (let i = 0; i < d.length; i++) d[i] /= top || 1;
+  buf[id] = b;
+}));
+function sound(id, at, vel = 0.8) {
+  if (!buf[id]) return;
+  const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf[id]; g.gain.value = GAIN[id] * vel; s.connect(g); g.connect(master);
+  const when = Math.max(at, ctx.currentTime); s.start(when);
+  if (id === 'hat' && openHat) openHat.gain.setTargetAtTime(0, when, 0.012);
+  if (id === 'openhat') openHat = g;
+  live.push(s); s.onended = () => { live = live.filter(x => x !== s); };
+}
+
+/* ---------- timing: which moment of the music were you hearing when you tapped? ---------- */
+const lag = () => (ctx.baseLatency || 0) + (ctx.outputLatency || 0);
+function heard(ms) {
+  const o = ctx.getOutputTimestamp ? ctx.getOutputTimestamp() : null;
+  const plain = ctx.currentTime - lag() + (ms - performance.now()) / 1000;
+  if (!o || !o.performanceTime) return plain;
+  const t = o.contextTime + (ms - o.performanceTime) / 1000;
+  return Math.abs(t - plain) < 0.3 ? t : plain;
+}
+function hit(id, vel, ms) {
+  if (ctx.state !== 'running') ctx.resume();
+  sound(id, 0, vel);
+  const el = $('pad-' + id); el.classList.add('hit'); clearTimeout(el.t); el.t = setTimeout(() => el.classList.remove('hit'), 90);
+  if (mode === 'rec') { const t = heard(ms) - t0; if (t > -0.3 && t < len + 0.2) raw.push({ drum: id, t, vel }); }
+  setTimeout(showLag, 300);
+}
+function showLag() {
+  if (ctx.state !== 'running') return;
+  const ms = Math.round(lag() * 1000);
+  $('lag').textContent = `Your browser reports about ${ms} ms between a tap and the sound, not counting the keyboard or screen itself. Lower is better. Bluetooth headphones add a lot more, so use wired ones or the built-in speakers. Your recorded timing is corrected for this.`;
+}
+
+/* ---------- record and play ---------- */
+const beat = () => 60 / cfg.bpm;
+function halt() { clearInterval(timer); live.forEach(s => { try { s.stop(); } catch {} }); live = []; done.clear(); mode = 'idle'; buttons(); }
+function buttons() { $('rec').textContent = mode === 'rec' ? 'Cancel' : 'Record'; $('play').textContent = mode === 'play' ? 'Stop' : 'Play'; $('play').disabled = mode === 'rec'; }
+const say = t => { if ($('say').textContent !== t) $('say').textContent = t; };
+async function record() {
+  if (mode === 'rec') { halt(); say('Cancelled. Your last take is still here.'); return; }
+  halt(); await ctx.resume(); await ready;
+  cfg = { bpm: Math.min(180, Math.max(50, +$('bpm').value || 95)), bars: +$('bars').value, perBeat: +$('grid').value }; $('bpm').value = cfg.bpm;
+  raw = []; mode = 'rec'; buttons();
+  t0 = ctx.currentTime + 0.2 + 4 * beat(); len = cfg.bars * 4 * beat();
+  for (let i = -4; i < cfg.bars * 4; i++) sound(i % 4 ? 'click' : 'clickhi', t0 + i * beat(), 1);
+  timer = setInterval(() => {
+    const b = Math.floor((heard(performance.now()) - t0) / beat());
+    if (b < 0) say(`Get ready: ${Math.min(4, -b)}`);
+    else if (b < cfg.bars * 4) say(`Recording: bar ${Math.floor(b / 4) + 1} of ${cfg.bars}, beat ${b % 4 + 1}`);
+    if (ctx.currentTime > t0 + len + 0.25 + lag()) finish();
+  }, 30);
+}
+function finish() {
+  halt();
+  if (raw.length < 3) { say('I heard fewer than three hits, so I kept the previous take. Try again?'); return; }
+  hits = raw; sample = false; study(); play();
+}
+function study() {
+  take = G.analyse(hits, cfg);
+  take.notes.forEach(n => { n.rnd = (Math.random() - 0.5) * 0.028; });
+  draw();
+}
+const devOf = (n, w = way) => w === 'raw' ? n.dev : w === 'grid' ? 0 : w === 'random' ? n.rnd : G.clean(n, $('tidy').value / 100);
+async function play() {
+  if (mode === 'play') { halt(); say(''); return; }
+  halt(); await ctx.resume(); await ready;
+  mode = 'play'; buttons(); loop0 = ctx.currentTime + 0.15; timer = setInterval(tick, 25); tick();
+}
+function tick() {
+  const now = ctx.currentTime, until = now + 0.12, L = take.length, k0 = Math.max(0, Math.floor((now - loop0) / L) - 1);
+  for (let k = k0; k <= k0 + 2; k++) {
+    take.notes.forEach((n, i) => {
+      const at = loop0 + k * L + n.slot * take.step + devOf(n), id = k + ':' + i;
+      if (at < until && at > now - 0.05 && !done.has(id)) { done.add(id); sound(n.drum, at, n.vel); }
+    });
+    if ($('click').checked) for (let b = 0; b < cfg.bars * 4; b++) {
+      const at = loop0 + k * L + b * beat(), id = k + 'c' + b;
+      if (at < until && at > now - 0.05 && !done.has(id)) { done.add(id); sound(b % 4 ? 'click' : 'clickhi', at, 1); }
+    }
+  }
+  if (done.size > 4000) done = new Set([...done].slice(-1500));
+  say(`Playing: ${WAYS.find(w => w[0] === way)[1].toLowerCase()}`);
+}
+
+/* ---------- what you see ---------- */
+const ms = s => { const v = Math.round(s * 1000); return v === 0 ? 'on the beat' : `${Math.abs(v)} ms ${v > 0 ? 'late' : 'early'}`; };
+const place = n => { const q = n.slot / cfg.perBeat, b = Math.floor(q), part = n.slot % cfg.perBeat; return `bar ${Math.floor(b / 4) + 1}, beat ${b % 4 + 1}${part ? ` + ${part}/${cfg.perBeat}` : ''}`; };
+const nameOf = id => DRUMS.find(d => d.id === id).name;
+function habit(ns, id) {
+  if (ns.length < 3) return 'too few hits to tell';
+  const m = ns.reduce((a, n) => a + n.feel, 0) / ns.length, kick = take.notes.filter(n => n.drum === 'kick').length > 1;
+  const slips = ns.filter(n => Math.abs(n.dev - n.feel) > 0.025).length, off = Math.round(Math.abs(m) * 1000);
+  const where = off < 4 ? (id === 'kick' ? 'steady' : 'right on time') : `usually about ${off} ms ${m > 0 ? 'late' : 'early'}${kick && id !== 'kick' ? ' next to your kick' : ''}`;
+  return where + (slips ? `, ${slips} slip${slips > 1 ? 's' : ''}` : '');
+}
+function draw() {
+  if (!take) return;
+  $('src').textContent = sample ? 'This is an example with a lazy snare and a few slips. Record your own to replace it. You can switch while it plays.' : 'Switch while it plays, and trust your ears more than the dots.';
+  if (!$('way-raw')) $('ways').innerHTML = WAYS.map(([id, a, b], i) => `<button id="way-${id}" title="Key ${i + 1}">${a}<small>${b}</small></button>`).join('');
+  WAYS.forEach(([id]) => $('way-' + id).setAttribute('aria-pressed', id === way));
+  $('tidyrow').style.opacity = way === 'mine' ? 1 : 0.45; $('tidyv').textContent = $('tidy').value + '%';
+  const used = LANES.filter(d => take.notes.some(n => n.drum === d.id));
+  $('lanes').innerHTML = used.map(d => { const ns = take.notes.filter(n => n.drum === d.id); return `<div class="lane"><div><b>${d.name}</b><span>${habit(ns, d.id)}</span></div><svg id="sv-${d.id}" role="img" aria-label="${d.name}: ${habit(ns, d.id)}"></svg></div>`; }).join('');
+  const W = $('lanes').clientWidth, H = 76, mid = H / 2, pad = 40, total = cfg.bars * 4 * cfg.perBeat;
+  const x = n => pad + (W - pad - 10) * (n.slot + 0.5) / total, y = s => mid - Math.max(-1, Math.min(1, s / 0.06)) * (mid - 7);
+  for (const d of used) {
+    let g = `<text x="0" y="16">late</text><text x="0" y="${H - 7}">early</text>`;
+    for (let b = 0; b <= cfg.bars; b++) { const bx = pad + (W - pad - 10) * b / cfg.bars; g += `<line x1="${bx}" x2="${bx}" y1="4" y2="${H - 4}" stroke="var(--line)"/>`; }
+    g += `<line x1="${pad}" x2="${W - 10}" y1="${mid}" y2="${mid}" stroke="var(--soft)"/>`;
+    take.notes.forEach((n, i) => {
+      if (n.drum !== d.id) return; const v = devOf(n);
+      g += `<line x1="${x(n)}" x2="${x(n)}" y1="${y(n.dev)}" y2="${y(v)}" stroke="var(--soft)" stroke-width="1"/><circle cx="${x(n)}" cy="${y(n.dev)}" r="4" fill="var(--panel)" stroke="var(--soft)" stroke-width="2"/><circle cx="${x(n)}" cy="${y(v)}" r="4.5" fill="var(--mine)" stroke="var(--panel)" stroke-width="1.5"/><rect data-i="${i}" x="${x(n) - 7}" y="0" width="14" height="${H}" fill="transparent"/>`;
+    });
+    $('sv-' + d.id).innerHTML = g;
+  }
+  $('rows').innerHTML = [...take.notes].sort((a, b) => a.slot - b.slot).map(n => `<tr><td>${nameOf(n.drum)}, ${place(n)}</td><td>${ms(n.dev)}</td><td>${ms(devOf(n))}</td></tr>`).join('');
+}
+
+/* ---------- keys, touch and buttons ---------- */
+$('pads').innerHTML = DRUMS.map(d => `<button id="pad-${d.id}" data-d="${d.id}" aria-label="${d.name}, key ${d.key}"><kbd>${d.key}</kbd>${d.name}</button>`).join('');
+$('pads').addEventListener('pointerdown', e => {
+  const b = e.target.closest('button'); if (!b) return; e.preventDefault();
+  const r = b.getBoundingClientRect(), far = Math.hypot((e.clientX - r.left) / r.width - 0.5, (e.clientY - r.top) / r.height - 0.5) / 0.7;
+  hit(b.dataset.d, e.pointerType === 'touch' ? 1 - 0.5 * Math.min(1, far) : 0.8, e.timeStamp);
+});
+$('pads').addEventListener('click', e => { const b = e.target.closest('button'); if (b && e.detail === 0) hit(b.dataset.d, 0.8, e.timeStamp); });
+$('pads').addEventListener('contextmenu', e => e.preventDefault());
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const el = document.activeElement, typing = el.matches('input[type=number],select'), onButton = el.matches('button,summary,input[type=checkbox]') && el.matches(':focus-visible');
+  if (typing || (onButton && (e.code === 'Space' || e.code === 'Enter'))) return;
+  const d = DRUMS.find(q => q.code === e.code), w = /^Digit[1-4]$/.test(e.code) && WAYS[+e.code[5] - 1];
+  if (d) { e.preventDefault(); if (!e.repeat) hit(d.id, e.shiftKey ? 1 : 0.75, e.timeStamp); }
+  else if (e.repeat) return;
+  else if (e.code === 'Enter') { e.preventDefault(); record(); }
+  else if (e.code === 'Escape') { halt(); say(''); }
+  else if (w) { way = w[0]; draw(); }
+});
+document.addEventListener('pointerup', e => { const b = e.target.closest && e.target.closest('button,input[type=range],input[type=checkbox]'); if (b) setTimeout(() => b.blur(), 0); });
+$('rec').onclick = record; $('play').onclick = play;
+$('ways').onclick = e => { const b = e.target.closest('button'); if (b) { way = b.id.slice(4); draw(); } };
+$('tidy').oninput = () => { way = 'mine'; draw(); };
+for (const id of ['bpm', 'bars', 'grid']) $(id).onchange = () => { $(id).blur(); if (mode !== 'rec') say('This applies to your next recording.'); };
+$('lanes').addEventListener('pointerover', e => { const i = e.target.dataset && e.target.dataset.i; if (i === undefined) return; const n = take.notes[i]; $('read').textContent = `${nameOf(n.drum)}, ${place(n)}: you were ${ms(n.dev)}, you hear it ${ms(devOf(n))}.`; });
+const ro = new ResizeObserver(() => draw()); ro.observe($('lanes'));
+
+/* ---------- example take, so there is something to hear straight away ---------- */
+function example() {
+  let s = 11; const r = () => (s = s * 16807 % 2147483647) / 2147483647, g = () => (r() + r() + r() + r() - 2) * 0.017, step = 60 / 95 / 4, out = [];
+  const pat = { kick: [0, 7, 8], snare: [4, 12], hat: [0, 2, 4, 6, 8, 10, 12, 14] };
+  for (let b = 0; b < 4; b++) for (const d in pat) for (const q of pat[d]) out.push({ drum: d, vel: d === 'hat' && q % 4 ? 0.55 : 0.8, t: (b * 16 + q) * step + 0.03 + g() + (d === 'snare' ? 0.024 : d === 'hat' && q % 4 ? 0.012 : 0) });
+  out.filter(h => h.drum === 'snare')[4].t += 0.035; out.filter(h => h.drum === 'hat')[13].t -= 0.04; out.filter(h => h.drum === 'kick')[7].t += 0.035;
+  return out;
+}
+const start = d => {
+  if (d && d.hits) { ({ hits, sample, way, cfg } = d); $('bpm').value = cfg.bpm; $('bars').value = cfg.bars; $('grid').value = cfg.perBeat; $('tidy').value = d.tidy; } else hits = example();
+  study(); buttons();
+};
+const hot = window.claude && window.claude.hot;
+if (hot && hot.snapshot) hot.snapshot(() => ({ hits, sample, way, cfg, tidy: $('tidy').value }));
+if (hot && hot.ready) hot.ready(start); else start(hot && hot.data);
+}
+</script>
+</body>
+</html>
