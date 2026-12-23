@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useReducer } from 'preact/hooks';
 import { attachKeys, keyBelongsTo, type OnTap } from '../input/keys.ts';
+import { LoopGrid } from './LoopGrid.tsx';
 import { flashPad, Pads } from './Pads.tsx';
 import type { Session } from './session.ts';
 import { TidyPanel } from './TidyPanel.tsx';
@@ -33,7 +34,7 @@ function attachShortcuts(session: Session): () => void {
 /** After a mouse click a button keeps the focus, and then the Space for the kick would press it again. */
 function releaseFocus(): void {
   const el = document.activeElement;
-  if (el instanceof HTMLElement && el.matches('button, summary, select, input[type=checkbox]') && !el.matches(':focus-visible')) el.blur();
+  if (el instanceof HTMLElement && el.matches('button:not([data-place]), summary, select, input[type=checkbox]') && !el.matches(':focus-visible')) el.blur();
 }
 
 export function App({ session }: { session: Session }) {
@@ -86,6 +87,9 @@ export function App({ session }: { session: Session }) {
               <TidyPanel session={session} state={state} />
             </div>
           </div>
+        </section>
+        <section class="band paper" aria-label="Your loop">
+          <div class="in"><LoopGrid session={session} state={state} /></div>
         </section>
       </main>
     </>

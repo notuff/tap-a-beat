@@ -27,21 +27,33 @@ export function rebind(map: KeyMap, drum: DrumId, code: string): KeyMap | null {
 export function keyBelongsTo(el: Element | null, code: string): boolean {
   if (!el) return false;
   if (el.matches(TYPING)) return true;
+  if (code === 'Space' && el.matches('[role=gridcell]')) return false; // Enter does the work there
   return (code === 'Space' || code === 'Enter' || code === 'NumpadEnter') && el.matches(PRESSABLE) && el.matches(':focus-visible');
 }
 
 export function attachKeys(target: EventTarget, getMap: () => KeyMap, onTap: OnTap): () => void {
+  const drumFor = (e: KeyboardEvent): DrumId | undefined => {
+    if (e.ctrlKey || e.metaKey || e.altKey || keyBelongsTo(document.activeElement, e.code)) return undefined;
+    const map = getMap();
+    return (Object.keys(map) as DrumId[]).find(d => map[d] === e.code);
+  };
   const onKeyDown = (event: Event) => {
     const e = event as KeyboardEvent;
-    if (e.ctrlKey || e.metaKey || e.altKey || keyBelongsTo(document.activeElement, e.code)) return;
-    const map = getMap();
-    const drum = (Object.keys(map) as DrumId[]).find(d => map[d] === e.code);
+    const drum = drumFor(e);
     if (!drum) return;
     e.preventDefault();
     if (!e.repeat) onTap(drum, e.shiftKey ? ACCENT : undefined, e.timeStamp);
   };
+  // Some browsers press a focused button when Space goes up instead of down.
+  const onKeyUp = (e: Event) => {
+    if (drumFor(e as KeyboardEvent)) e.preventDefault();
+  };
   target.addEventListener('keydown', onKeyDown);
-  return () => target.removeEventListener('keydown', onKeyDown);
+  target.addEventListener('keyup', onKeyUp);
+  return () => {
+    target.removeEventListener('keydown', onKeyDown);
+    target.removeEventListener('keyup', onKeyUp);
+  };
 }
 
 /** What to print on a pad. `names` holds what the user's own keyboard typed, for layouts such as AZERTY. */

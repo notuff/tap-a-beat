@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test } from 'bun:test';
 import type { LoopState } from '../src/audio/player.ts';
+import { addEdit } from '../src/store/project.ts';
 import { loadProject, loadSettings } from '../src/store/storage.ts';
 import { createSession, type Session } from '../src/ui/session.ts';
 import type { DrumId } from '../src/types.ts';
@@ -17,6 +18,7 @@ class FakePlayer {
   click(at: number) { this.clicks.push(at); }
   loop(get: () => LoopState, start: number) { this.playing = { get, start }; }
   stop() { this.playing = null; this.clicks = []; }
+  placeAt() { return null; }
 }
 
 let ctx: { currentTime: number; state: AudioContextState; resume(): Promise<void> };
@@ -85,6 +87,16 @@ describe('recording', () => {
     await record([SNARES]);
     expect(loopA().passes).toHaveLength(2);
     expect(player.playing!.get().hits).toHaveLength(16);
+  });
+
+  test('hits put in by hand play along too, and one tap on top is enough', async () => {
+    session.change(p => addEdit(p, 'A', { kind: 'add', id: 'x1', drum: 'kick', slot: 0, vel: 0.75 }));
+    await session.record();
+    expect(player.playing!.get().hits).toHaveLength(1);
+    session.stop();
+    expect(session.state().status).toBe('Recording cancelled.');
+    await record([['snare', [4]]]);
+    expect(player.playing!.get().hits).toHaveLength(2);
   });
 
   test('the loop does not start over when a layer is done', async () => {

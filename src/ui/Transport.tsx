@@ -1,5 +1,5 @@
 import { useRef } from 'preact/hooks';
-import { clampBpm, MAX_BPM, MIN_BPM, setBars, setFeel } from '../store/project.ts';
+import { clampBpm, isStarted, MAX_BPM, MIN_BPM, setBars, setFeel } from '../store/project.ts';
 import type { Bars, PerBeat } from '../types.ts';
 import type { Session, SessionState } from './session.ts';
 import { tapTempo } from './tap-tempo.ts';
@@ -8,8 +8,8 @@ export function Transport({ session, state }: { session: Session; state: Session
   const { project, loop, mode, settings } = state;
   const recording = mode === 'recording';
   const tempoTaps = useRef<number[]>([]);
-  const barsFixed = loop.passes.length > 0;
-  const feelFixed = project.loops.some(l => l.passes.length > 0);
+  const barsFixed = isStarted(loop);
+  const feelFixed = project.loops.some(isStarted);
 
   const setBpm = (bpm: number) => session.change(p => (p.bpm === bpm ? p : { ...p, bpm }), 'tempo');
   const onTapTempo = (e: MouseEvent) => {
@@ -77,7 +77,7 @@ export function Transport({ session, state }: { session: Session; state: Session
         Click while playing
       </label>
 
-      {barsFixed && <p id="fixed" class="note">Length and feel stay as they are after the first recording.</p>}
+      {barsFixed && <p id="fixed" class="note">Length and feel are fixed once there are hits.</p>}
     </div>
   );
 }

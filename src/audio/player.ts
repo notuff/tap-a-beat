@@ -91,6 +91,12 @@ export class Player {
     this.sounding.clear();
   }
 
+  /** Where in the loop a moment on the audio clock is, from 0 to 1. Null when no loop has started. */
+  placeAt(at: number): number | null {
+    if (!this.running || at < this.running.start) return null;
+    return ((at - this.running.start) / this.running.length) % 1;
+  }
+
   /** Plans the next stretch of the loop. The timer calls this. */
   tick(): void {
     if (!this.running) return;

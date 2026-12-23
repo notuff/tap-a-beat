@@ -74,6 +74,20 @@ describe('keyboard', () => {
     press('KeyF', {}, focus('<button>Play</button>'));
     expect(taps).toHaveLength(1);
   });
+  test('Space plays the kick from a place in the loop, where Enter is the key that does something', () => {
+    const cell = focus('<button role="gridcell"></button>');
+    expect(press('Space', {}, cell).defaultPrevented).toBe(true);
+    expect(taps).toHaveLength(1);
+  });
+  test('letting go of a drum key does not press a button either', () => {
+    const release = (on: Element) => {
+      const e = new KeyboardEvent('keyup', { code: 'Space', bubbles: true, cancelable: true });
+      on.dispatchEvent(e);
+      return e.defaultPrevented;
+    };
+    expect(release(document.body)).toBe(true);
+    expect(release(focus('<button>Play</button>'))).toBe(false);
+  });
   test('nothing after detaching', () => {
     detach();
     press('Space');

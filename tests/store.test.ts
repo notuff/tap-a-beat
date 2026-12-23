@@ -50,6 +50,12 @@ describe('project', () => {
     expect(setFeel(fresh, 3).perBeat).toBe(3);
   });
 
+  test('and are fixed once a hit was added by hand, because it may fall outside a shorter loop', () => {
+    const drawn = addEdit(fresh, 'A', { kind: 'add', id: 'x1', drum: 'kick', slot: 60, vel: 0.75 });
+    expect(setBars(drawn, 'A', 2)).toBe(drawn);
+    expect(setFeel(drawn, 3)).toBe(drawn);
+  });
+
   test('and are fixed after it', () => {
     expect(setBars(withPass, 'A', 8)).toBe(withPass);
     expect(setFeel(withPass, 3)).toBe(withPass);

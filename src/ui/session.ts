@@ -38,6 +38,8 @@ export interface Session {
   setExact(exact: boolean): void;
   setSettings(patch: Partial<Settings>): void;
   pageHidden(): void;
+  /** Where in the loop you are hearing now, from 0 to 1. Null when nothing plays. */
+  placeNow(): number | null;
   /** Moves a recording along. A timer calls this while recording. */
   tick(): void;
 }
@@ -49,7 +51,7 @@ const LOOP_ID: Loop['id'] = 'A';
 /** Joins the recorder, the player, undo and saving. Knows nothing about the screen. */
 export function createSession(o: {
   ctx: ClockSource & Pick<AudioContext, 'state' | 'resume'>;
-  player: Pick<Player, 'hit' | 'click' | 'loop' | 'stop'>;
+  player: Pick<Player, 'hit' | 'click' | 'loop' | 'stop' | 'placeAt'>;
   storage?: Storage;
   /** Wall clock in ms, for the time of saving. */
   now(): number;
@@ -69,6 +71,8 @@ export function createSession(o: {
   let status = '';
   let exact = false;
   let saveFailed = false;
+  /** True while recording on top of a loop that already has hits, and plays along. */
+  let layering = false;
   let timer: ReturnType<typeof setInterval> | undefined;
   /** Goes up with every start and stop, so that a slow start notices it was overtaken. */
   let turn = 0;
@@ -160,22 +164,21 @@ export function createSession(o: {
     }
     const passes = [...earlier, pass];
     history.push({ ...project, loops: project.loops.map(l => (l === loop ? { ...l, passes } : l)) });
-    status = earlier.length ? 'Layer added. Undo takes it away again.' : 'Tidied up. Record again to add another drum on top.';
+    status = layering ? 'Layer added. Undo takes it away again.' : 'Tidied up. Record again to add another drum on top.';
     // A layer was recorded over the playing loop, which simply goes on.
-    if (earlier.length) mode = 'playing';
+    if (layering) mode = 'playing';
     else startPlaying();
     afterChange();
   };
 
   const onStopped = (why: StopReason) => {
     clearInterval(timer);
-    const isLayer = state().loop.passes.length > 0;
-    if (why === 'too-few' && isLayer) {
+    if (why === 'too-few' && layering) {
       mode = 'playing';
       status = 'I heard no hits, so no layer was added.';
     } else {
       halt();
-      const safe = isLayer ? ' Your earlier passes are safe.' : '';
+      const safe = state().loop.passes.length ? ' Your earlier passes are safe.' : '';
       if (why === 'too-few') status = 'I heard fewer than three hits, so nothing was kept. Try again?';
       else if (why === 'hidden') status = `Recording stopped because you left the page.${safe}`;
       else status = `Recording cancelled.${safe}`;
@@ -217,12 +220,12 @@ export function createSession(o: {
     async record() {
       if (mode === 'recording') return recorder.cancel('cancelled');
       if (!(await wakeUp())) return;
-      const { project, loop } = state();
-      const first = !loop.passes.length;
-      const t0 = recorder.start({ bpm: project.bpm, bars: loop.bars, first });
+      const { project, loop, hits } = state();
+      layering = hits.length > 0;
+      const t0 = recorder.start({ bpm: project.bpm, bars: loop.bars, first: !layering });
       mode = 'recording';
       const beat = 60 / project.bpm;
-      if (!first) player.loop(loopState, t0);
+      if (layering) player.loop(loopState, t0);
       for (let i = -4; i < loop.bars * 4; i++) player.click(t0 + i * beat, i % 4 === 0);
       timer = setInterval(() => recorder.tick(), TICK_MS);
       notify();
@@ -286,6 +289,8 @@ export function createSession(o: {
     pageHidden() {
       if (mode === 'recording') recorder.cancel('hidden');
     },
+
+    placeNow: () => player.placeAt(ctx.currentTime - soundDelayMs(ctx) / 1000),
 
     tick: () => recorder.tick(),
   };

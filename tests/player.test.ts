@@ -158,6 +158,18 @@ describe('Player', () => {
     expect(started.map(s => s.sound)).toEqual(['clickhi', 'click', 'click', 'click', 'clickhi', 'click', 'click', 'click']);
   });
 
+  test('knows where in the loop a moment is', () => {
+    const { player } = fakeAudio();
+    playing = player;
+    expect(player.placeAt(1)).toBeNull();
+    player.loop(() => ({ hits: [], step: 0.1, length: 1.6 }), 1);
+    expect(player.placeAt(0.9)).toBeNull();
+    expect(player.placeAt(1.4)).toBeCloseTo(0.25, 6);
+    expect(player.placeAt(1.4 + 1.6)).toBeCloseTo(0.25, 6);
+    player.stop();
+    expect(player.placeAt(1.4)).toBeNull();
+  });
+
   test('stop silences what was planned and what is sounding', () => {
     const { ctx, started, player } = fakeAudio();
     player.click(1, true);

@@ -40,13 +40,16 @@ export const addPass = (p: Project, loopId: Loop['id'], pass: Pass): Project =>
 export const addEdit = (p: Project, loopId: Loop['id'], edit: Edit): Project =>
   changeLoop(p, loopId, loop => ({ ...loop, edits: [...loop.edits, edit] }));
 
-/** The length of a loop is fixed once something was tapped in it. */
+/** True once a loop has taps or hits put in by hand. Their places depend on the length and feel. */
+export const isStarted = (loop: Loop): boolean => loop.passes.length > 0 || loop.edits.length > 0;
+
+/** The length of a loop is fixed once something is in it. */
 export function setBars(p: Project, loopId: Loop['id'], bars: Bars): Project {
-  if (p.loops.find(loop => loop.id === loopId)?.passes.length) return p;
+  if (p.loops.some(loop => loop.id === loopId && isStarted(loop))) return p;
   return changeLoop(p, loopId, loop => ({ ...loop, bars }));
 }
 
-/** Straight or triplets is fixed once anything was tapped. */
+/** Straight or triplets is fixed once anything is in any loop. */
 export function setFeel(p: Project, perBeat: PerBeat): Project {
-  return p.loops.some(loop => loop.passes.length) ? p : { ...p, perBeat };
+  return p.loops.some(isStarted) ? p : { ...p, perBeat };
 }
