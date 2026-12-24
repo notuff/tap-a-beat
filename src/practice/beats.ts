@@ -9,20 +9,24 @@ const SLOWEST = 50;
 export interface Beat {
   id: string;
   name: string;
-  level: 'Very easy' | 'Easy' | 'Medium' | 'Hard';
   /** The tempo at full speed. */
   bpm: number;
   perBeat: PerBeat;
-  /** One bar per drum: x is a hit, a dot is a rest. */
+  /** One or two bars per drum, as long for every drum: x is a hit, a dot is a rest. One bar is played twice. */
   lanes: Partial<Record<DrumId, string>>;
   /** The order in which you learn the drums. */
   steps: DrumId[];
+  /** How the hits were played, by `drum/slot`, in seconds late and in loudness. Without it they are on the beat. */
+  played?: Map<string, { late: number; vel: number }>;
 }
+
+export const LEVELS = ['Very easy', 'Easy', 'Medium', 'Hard'] as const;
+export interface ReadyBeat extends Beat { level: (typeof LEVELS)[number] }
 
 export const BARS = 2;
 
 /** Common patterns that nobody owns. The names are ours. Keep the ids: progress is stored under them. */
-export const BEATS: Beat[] = [
+export const BEATS: ReadyBeat[] = [
   {
     id: 'first', name: 'First beat', level: 'Very easy', bpm: 80, perBeat: 4, steps: ['kick', 'snare', 'hat'],
     lanes: { kick: 'x.......x.......', snare: '....x.......x...', hat: 'x...x...x...x...' },
@@ -59,13 +63,20 @@ export const BEATS: Beat[] = [
 
 export const speedBpm = (beat: Beat, speed: Speed): number => Math.max(SLOWEST, Math.round(beat.bpm * SHARE[speed]));
 
+/** The speeds that differ. A slow beat has fewer, because nothing goes under the slowest tempo. */
+export const speedsOf = (beat: Beat): Speed[] => SPEEDS.filter((speed, i) =>
+  speed === 'full' || (speedBpm(beat, speed) < beat.bpm && (i === 0 || speedBpm(beat, speed) > speedBpm(beat, SPEEDS[i - 1]))));
+
+/** How many bars it takes before the beat repeats. */
+export const barsIn = (beat: Beat): number => beat.lanes[beat.steps[0]]!.length / (4 * beat.perBeat);
+
 export const placesInRound = (beat: Beat): number => BARS * 4 * beat.perBeat;
 
 /** The hits of these drums in one round. */
 export function hitsOf(beat: Beat, drums: DrumId[]): Target[] {
-  const perBar = 4 * beat.perBeat;
   return drums.flatMap(drum => {
     const lane = beat.lanes[drum] ?? '';
-    return Array.from({ length: placesInRound(beat) }, (_, slot) => ({ drum, slot })).filter(({ slot }) => lane[slot % perBar] === 'x');
+    return Array.from({ length: placesInRound(beat) }, (_, slot): Target => ({ drum, slot, late: beat.played?.get(`${drum}/${slot}`)?.late }))
+      .filter(({ slot }) => lane[slot % lane.length] === 'x');
   });
 }

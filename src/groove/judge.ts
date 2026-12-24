@@ -1,16 +1,18 @@
 import type { DrumId, Tap } from '../types.ts';
 import { steadyMean } from './habit.ts';
 
-/** A hit of the beat, counted in places from the start of the round. */
-export interface Target { drum: DrumId; slot: number }
+/** A place in the round, counted from its start. */
+interface Spot { drum: DrumId; slot: number }
+/** A hit of the beat. `late` is how many seconds after its place it sounds, when it has a feel of its own. */
+export interface Target extends Spot { late?: number }
 export type Verdict = 'right' | 'early' | 'late' | 'missed';
 /** `off` is how late (+) or early (-) it was in seconds, after taking out the steady delay. */
-export interface JudgedHit extends Target { verdict: Verdict; off: number }
+export interface JudgedHit extends Spot { verdict: Verdict; off: number }
 
 export interface RoundResult {
   hits: JudgedHit[];
   /** Taps that belong to no hit, on the place closest to them. */
-  extra: Target[];
+  extra: Spot[];
   /** The steady delay of the whole round, in seconds. The player and the device can both cause it. */
   shift: number;
   /** Number of taps in this round. */
@@ -30,8 +32,10 @@ const SEARCH_STEP = 0.005;
 const SEARCH_REACH = 0.1;
 const USUAL_WOBBLE = 0.02;
 const HITS_PER_MISTAKE = 5;
+/** With fewer hits than this, one mistake is too much of the round to let it pass. */
+const ENOUGH_FOR_A_MISTAKE = 4;
 
-interface Planned extends Target { at: number; reach: number }
+interface Planned extends Spot { at: number; reach: number }
 
 const byDrum = <T extends { drum: DrumId }>(items: T[]): Map<DrumId, T[]> => {
   const groups = new Map<DrumId, T[]>();
@@ -43,13 +47,13 @@ const byDrum = <T extends { drum: DrumId }>(items: T[]): Map<DrumId, T[]> => {
 function planHits(targets: Target[], round: number, step: number, total: number): Planned[] {
   const plan: Planned[] = [];
   for (const [drum, group] of byDrum(targets)) {
-    const slots = [round - 1, round, round + 1]
+    const hits = [round - 1, round, round + 1]
       .filter(r => r >= 0)
-      .flatMap(r => group.map(target => r * total + target.slot))
-      .sort((a, b) => a - b);
-    slots.forEach((slot, i) => {
-      const gap = Math.min(slot - (slots[i - 1] ?? -Infinity), (slots[i + 1] ?? Infinity) - slot);
-      plan.push({ drum, slot, at: slot * step, reach: Math.min(REACH, (gap * step) / 2) });
+      .flatMap(r => group.map(({ slot, late = 0 }) => ({ slot: r * total + slot, at: (r * total + slot) * step + late })))
+      .sort((a, b) => a.at - b.at);
+    hits.forEach(({ slot, at }, i) => {
+      const gap = Math.min(at - (hits[i - 1]?.at ?? -Infinity), (hits[i + 1]?.at ?? Infinity) - at);
+      plan.push({ drum, slot, at, reach: Math.min(REACH, gap / 2) });
     });
   }
   return plan;
@@ -129,12 +133,15 @@ export function judgeRound(o: { targets: Target[]; taps: Tap[]; round: number; s
     .map(({ drum, slot }) => ({ drum, slot: slot - start }));
 
   const mistakes = hits.filter(hit => hit.verdict !== 'right').length + extra.length;
+  const allowed = hits.length < ENOUGH_FOR_A_MISTAKE ? 0 : Math.max(1, Math.floor(hits.length / HITS_PER_MISTAKE));
+  // Otherwise a drum with only one or two hits could be left out.
+  const playedAll = [...byDrum(hits).values()].every(own => own.some(hit => hit.verdict !== 'missed'));
   return {
     hits,
     extra,
     shift,
     heard: hits.filter(hit => hit.verdict !== 'missed').length + extra.length,
     mistakes,
-    good: mistakes <= Math.max(1, Math.floor(hits.length / HITS_PER_MISTAKE)),
+    good: mistakes <= allowed && playedAll,
   };
 }

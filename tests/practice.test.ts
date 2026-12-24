@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from 'bun:test';
 import type { LoopState } from '../src/audio/player.ts';
 import type { RoundResult, Target } from '../src/groove/judge.ts';
-import { BEATS, hitsOf, placesInRound, type Speed, speedBpm } from '../src/practice/beats.ts';
+import { barsIn, type Beat, BEATS, hitsOf, placesInRound, type Speed, speedBpm, speedsOf } from '../src/practice/beats.ts';
 import { createPractice, type Practice } from '../src/practice/practice.ts';
 import { describeBeat, laneNote, laneText, nameList, placesText, progressText, tip } from '../src/practice/words.ts';
 import { loadProgress, saveProgress } from '../src/store/progress.ts';
@@ -40,6 +40,36 @@ describe('the beats', () => {
   test('a round is two bars', () => {
     expect(placesInRound(BEATS[0])).toBe(32);
     expect(hitsOf(BEATS[0], ['kick']).map(h => h.slot)).toEqual([0, 8, 16, 24]);
+  });
+});
+
+describe('a beat with two different bars', () => {
+  const beat: Beat = {
+    id: 'two', name: 'Two', bpm: 95, perBeat: 4, steps: ['kick', 'tom'],
+    lanes: { kick: 'x...............' + 'x.......x.......', tom: '................' + '..............x.' },
+  };
+
+  test('gives the hits of both bars', () => {
+    expect([barsIn(beat), barsIn(BEATS[0])]).toEqual([2, 1]);
+    expect(hitsOf(beat, ['kick', 'tom'])).toEqual([
+      { drum: 'kick', slot: 0 }, { drum: 'kick', slot: 16 }, { drum: 'kick', slot: 24 }, { drum: 'tom', slot: 30 },
+    ]);
+  });
+
+  test('says how late each hit is, when it knows', () => {
+    const played = new Map([['kick/16', { late: 0.02, vel: 0.9 }]]);
+    expect(hitsOf({ ...beat, played }, ['kick']).map(h => h.late)).toEqual([undefined, 0.02, undefined]);
+  });
+
+  test('is told in words bar by bar, without the drums that rest', () => {
+    expect(describeBeat(beat)).toBe('Two, two bars. Bar 1: Kick on beat 1. Bar 2: Kick on beat 1, beat 3. Tom on beat 4 and a half.');
+    const rest: Beat = { ...beat, steps: ['tom'], lanes: { tom: beat.lanes.tom } };
+    expect(describeBeat(rest)).toBe('Two, two bars. Bar 1: nothing. Bar 2: Tom on beat 4 and a half.');
+    expect(placesText({ ...beat, lanes: { hat: 'x'.repeat(16) } }, 'hat')).toBe('every quarter of a beat');
+  });
+
+  test('has no two speeds that are the same', () => {
+    expect([50, 60, 95].map(bpm => speedsOf({ ...beat, bpm }))).toEqual([['full'], ['slow', 'full'], ['slow', 'medium', 'full']]);
   });
 });
 

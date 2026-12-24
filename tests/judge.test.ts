@@ -85,14 +85,36 @@ describe('a good round', () => {
     return judge(play(() => (left-- > 0 ? null : 0), 1, pattern), 0, pattern).good;
   };
 
-  test('may have one mistake, however few hits there are', () => {
+  test('may have one mistake from four hits on, and none with fewer', () => {
     const kicks = { kick: [0, 8, 16, 24] };
     expect([0, 1, 2].map(n => missing(n, kicks))).toEqual([true, true, false]);
+    expect([0, 1].map(n => missing(n, { kick: [0, 16] }))).toEqual([true, false]);
+  });
+
+  test('has every drum in it at least once', () => {
+    const busy = { hat: Array.from({ length: 16 }, (_, i) => i * 2), tom: [28, 30] };
+    const without = (skip: (drum: DrumId, slot: number) => boolean) =>
+      judge(play((drum, slot) => (skip(drum, slot) ? null : 0), 1, busy), 0, busy).good;
+    expect(without(drum => drum === 'tom')).toBe(false);
+    expect(without((_, slot) => slot === 28)).toBe(true);
   });
 
   test('may have one mistake for every five hits', () => {
     const busy = { hat: Array.from({ length: 16 }, (_, i) => i * 2), snare: [4, 12, 20, 28] };
     expect([4, 5].map(n => missing(n, busy))).toEqual([true, false]);
+  });
+});
+
+describe('a hit that itself sounds late or early', () => {
+  const snareLate = targets().map(t => (t.drum === 'snare' ? { ...t, late: 0.06 } : t));
+  const judged = (snare: number) =>
+    judgeRound({ targets: snareLate, taps: play(drum => (drum === 'snare' ? snare : 0)), round: 0, step: STEP, total: 32 });
+
+  test('is right when you play along with what you hear', () => {
+    const r = judged(0.06);
+    expect(r).toMatchObject({ mistakes: 0, good: true });
+    expect(r.shift).toBeCloseTo(0, 3);
+    for (const hit of r.hits) expect(hit.off).toBeCloseTo(0, 3);
   });
 });
 

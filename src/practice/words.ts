@@ -1,6 +1,6 @@
 import type { RoundResult, Verdict } from '../groove/judge.ts';
 import type { DrumId } from '../types.ts';
-import { type Beat, type Speed, SPEEDS } from './beats.ts';
+import { barsIn, type Beat, type Speed, SPEEDS } from './beats.ts';
 
 /** Drum names inside a sentence. */
 export const IN_TEXT: Record<DrumId, string> = {
@@ -12,22 +12,29 @@ const PARTS: Record<number, string[]> = {
   4: ['', ' and a quarter', ' and a half', ' and three quarters'],
 };
 
-/** Where in the bar a drum is played, such as "beat 1, beat 3 and a half". */
-export function placesText(beat: Beat, drum: DrumId): string {
+/** Where in a bar a drum is played, such as "beat 1, beat 3 and a half". Empty when it rests. */
+export function placesText(beat: Beat, drum: DrumId, bar = 0): string {
   const { perBeat } = beat;
-  const slots = [...(beat.lanes[drum] ?? '')].flatMap((mark, slot) => (mark === 'x' ? [slot] : []));
+  const lane = (beat.lanes[drum] ?? '').slice(bar * 4 * perBeat, (bar + 1) * 4 * perBeat);
+  const slots = [...lane].flatMap((mark, slot) => (mark === 'x' ? [slot] : []));
   const isEvery = (places: number) => slots.length === (4 * perBeat) / places && slots.every(slot => slot % places === 0);
   if (isEvery(perBeat)) return 'every beat';
   if (perBeat === 4 && isEvery(2)) return 'every half beat';
-  if (perBeat === 3 && isEvery(1)) return 'every third of a beat';
+  if (isEvery(1)) return perBeat === 3 ? 'every third of a beat' : 'every quarter of a beat';
   return slots.map(slot => `beat ${Math.floor(slot / perBeat) + 1}${PARTS[perBeat][slot % perBeat]}`).join(', ');
 }
 
 const capital = (text: string): string => text[0].toUpperCase() + text.slice(1);
 
+function describeBar(beat: Beat, bar: number): string {
+  const lines = beat.steps.map(drum => [drum, placesText(beat, drum, bar)] as const).filter(([, places]) => places);
+  return lines.map(([drum, places]) => `${capital(IN_TEXT[drum])} on ${places}.`).join(' ') || 'nothing.';
+}
+
 /** The whole beat in words, for who can't see the picture of it. */
-export const describeBeat = (beat: Beat): string =>
-  [`${beat.name}, one bar, played twice.`, ...beat.steps.map(drum => `${capital(IN_TEXT[drum])} on ${placesText(beat, drum)}.`)].join(' ');
+export const describeBeat = (beat: Beat): string => (barsIn(beat) === 1
+  ? `${beat.name}, one bar, played twice. ${describeBar(beat, 0)}`
+  : `${beat.name}, two bars. Bar 1: ${describeBar(beat, 0)} Bar 2: ${describeBar(beat, 1)}`);
 
 /** "kick, snare and hi-hat" */
 export function nameList(drums: DrumId[]): string {
