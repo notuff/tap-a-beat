@@ -76,6 +76,50 @@ describe('choosing a loop', () => {
     expect(has('Add a loop')).toBe(false);
   });
 
+  test('a loop with hits is only removed after a question', async () => {
+    await tapLoop();
+    await click('Add a loop');
+    await tapLoop('B');
+    await click('Add a block');
+    await click('Add a block');
+    await click('Remove loop B');
+    const question = () => document.querySelector('dialog');
+    expect(question()!.textContent).toContain('Its hits and its 2 blocks in the track go too.');
+    expect(session.state().project.loops).toHaveLength(2);
+    await click('Keep it');
+    expect(question()).toBeNull();
+    expect(session.state().project.track).toHaveLength(2);
+    await click('Remove loop B');
+    await click('Remove it');
+    expect(question()).toBeNull();
+    expect(pressed()).toEqual(['Loop A']);
+    expect(session.state().project.track).toHaveLength(0);
+  });
+
+  test('the question names what is lost, also when that is only a block', async () => {
+    await click('Add a loop');
+    await click('Add a block');
+    await click('Remove loop B');
+    expect(document.querySelector('dialog')!.textContent).toContain('Its block in the track goes too.');
+  });
+
+  test('the second click of a double click does not remove the next loop', async () => {
+    await click('Add a loop');
+    await click('Add a loop');
+    await click('Remove loop C');
+    button('Remove loop A').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 2 }));
+    await wait();
+    expect(session.state().project.loops.map(l => l.id)).toEqual(['A', 'B']);
+  });
+
+  test('with the keyboard the focus goes to the loop on the screen after the question', async () => {
+    await click('Add a loop');
+    await tapLoop('B');
+    await press('Remove loop B');
+    await press('Remove it');
+    expect(focused()).toBe('Loop A');
+  });
+
   test('fixed while recording', async () => {
     await click('Add a loop');
     await session.record();
@@ -124,7 +168,10 @@ describe('the track', () => {
     await click('Build it for me');
     expect(cards()).toHaveLength(6);
     expect(text()).toContain('34 bars, 1:26');
-    expect(text()).toContain('Your track is ready.');
+    expect(text()).toContain('Your track is ready. Press Play track to hear it.');
+    await click('Build it for me');
+    expect(text()).toContain('Your track is ready. Undo brings the old one back.');
+    await click('Undo');
     await click('Undo');
     expect(cards()).toHaveLength(0);
     expect(text()).not.toContain('Your track is ready.');
@@ -200,6 +247,85 @@ describe('the track', () => {
     const atEdge = await key(cards()[0], { key: 'ArrowLeft', code: 'ArrowLeft', altKey: true });
     expect(atEdge.defaultPrevented).toBe(true);
     expect(track()[0]).toBe(first);
+  });
+
+  test('after a mouse click, which leaves no focus, Alt with an arrow moves the chosen block', async () => {
+    await tapLoop();
+    await click('Build it for me');
+    const [first, second] = track();
+    cards()[1].dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    await wait();
+    (document.activeElement as HTMLElement).blur();
+    const left = () => key(document.body, { key: 'ArrowLeft', code: 'ArrowLeft', altKey: true });
+    expect((await left()).defaultPrevented).toBe(true); // or the browser would leave the page
+    expect(track().slice(0, 2)).toEqual([second, first]);
+    expect(document.activeElement === document.body).toBe(true); // Space is still the kick
+    expect((await left()).defaultPrevented).toBe(true);
+    expect(track()[0]).toBe(second);
+    await key(document.body, { key: 'ArrowRight', code: 'ArrowRight', altKey: true });
+    expect(track().slice(0, 2)).toEqual([first, second]);
+  });
+
+  test('Alt with an arrow is left alone in a text field, in a window and without a chosen block', async () => {
+    await tapLoop();
+    await click('Build it for me');
+    const before = track();
+    const alt = { key: 'ArrowLeft', code: 'ArrowLeft', altKey: true };
+    expect((await key(document.body, alt)).defaultPrevented).toBe(false);
+    cards()[1].click();
+    await wait();
+    const tempo = document.querySelector<HTMLInputElement>('input[type=number]')!;
+    tempo.focus();
+    expect((await key(tempo, alt)).defaultPrevented).toBe(false);
+    tempo.blur();
+    await click('Export');
+    expect((await key(document.body, alt)).defaultPrevented).toBe(false);
+    expect(track()).toEqual(before);
+  });
+
+  test('Alt with an arrow also works from the lists of the chosen block', async () => {
+    await tapLoop();
+    await click('Build it for me');
+    const [, second] = track();
+    cards()[1].click();
+    await wait();
+    const length = document.querySelector<HTMLSelectElement>('#block-length')!;
+    length.focus();
+    expect((await key(length, { key: 'ArrowLeft', code: 'ArrowLeft', altKey: true })).defaultPrevented).toBe(true);
+    expect(track()[0]).toBe(second);
+    expect(document.activeElement === length).toBe(true);
+  });
+
+  test('pressing Alt with an arrow quickly, before the page has been drawn again', async () => {
+    await tapLoop();
+    await click('Build it for me');
+    const order = track();
+    cards()[1].click();
+    await wait();
+    for (const arrow of ['ArrowRight', 'ArrowRight', 'ArrowLeft']) {
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: arrow, code: arrow, altKey: true, bubbles: true, cancelable: true }));
+      for (let i = 0; i < 5; i++) await Promise.resolve();
+    }
+    expect(track()).toEqual([order[0], order[2], order[1], ...order.slice(3)]);
+  });
+
+  test('a block that is already first does not take the focus later on', async () => {
+    await tapLoop();
+    await click('Build it for me');
+    cards()[0].focus();
+    await key(cards()[0], { key: 'ArrowLeft', code: 'ArrowLeft', altKey: true });
+    await press('Play track');
+    expect(focused()).toBe('Stop');
+  });
+
+  test('when a button you press by keyboard goes off, the focus goes to the block', async () => {
+    await tapLoop();
+    await click('Build it for me');
+    cards()[1].click();
+    await wait();
+    await press('Move earlier');
+    expect(button('Move earlier').disabled).toBe(true);
+    expect(document.activeElement === cards()[0]).toBe(true); // on the page itself, Enter would start a recording
   });
 
   test('after Remove by keyboard the focus goes to the block next to it, or to Add a block', async () => {

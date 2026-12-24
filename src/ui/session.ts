@@ -229,6 +229,17 @@ export function createSession(o: {
     notify();
   };
 
+  /** Undo or redo. A change in a loop you are not looking at would go unseen, so that loop comes on screen. */
+  const travel = (step: () => void, done: string) => {
+    const { project, loop } = state();
+    step();
+    const changed = history.get().loops.filter(l => !project.loops.includes(l));
+    const isHidden = changed.length > 0 && !changed.some(l => l.id === loop.id);
+    if (isHidden) shown = changed[0].id;
+    status = isHidden ? `${done} in loop ${shown}.` : '';
+    afterChange(loop.id);
+  };
+
   const show = (id: LoopId) => {
     const before = state().loop.id;
     shown = id;
@@ -384,17 +395,11 @@ export function createSession(o: {
     },
 
     undo() {
-      const { canUndo, loop } = state();
-      if (!canUndo) return;
-      history.undo();
-      afterChange(loop.id);
+      if (state().canUndo) travel(history.undo, 'Undone');
     },
 
     redo() {
-      const { canRedo, loop } = state();
-      if (!canRedo) return;
-      history.redo();
-      afterChange(loop.id);
+      if (state().canRedo) travel(history.redo, 'Done again');
     },
 
     showLoop(id) {

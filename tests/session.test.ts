@@ -508,6 +508,36 @@ describe('several loops', () => {
     expect(session.state().project.loops).toHaveLength(1);
   });
 
+  test('undo and redo in a loop you are not looking at show that loop', async () => {
+    await record([KICKS, SNARES]);
+    session.addLoop();
+    await record([KICKS, SNARES]);
+    await record([['hat', [0, 4, 8, 12]]]);
+    const passes = () => session.state().project.loops.map(l => l.passes.length);
+    session.showLoop('A');
+    session.undo();
+    expect(passes()).toEqual([1, 1]);
+    expect(shown()).toBe('B');
+    expect(session.state().status).toBe('Undone in loop B.');
+    session.showLoop('A');
+    session.redo();
+    expect(passes()).toEqual([1, 2]);
+    expect(shown()).toBe('B');
+    expect(session.state().status).toBe('Done again in loop B.');
+    session.undo();
+    expect(session.state().status).toBe(''); // you see it happen
+  });
+
+  test('undo brings a removed loop back on screen', async () => {
+    session.addLoop();
+    await record([KICKS, SNARES]);
+    session.removeLoop('B');
+    expect(shown()).toBe('A');
+    session.undo();
+    expect(shown()).toBe('B');
+    expect(session.state().loop.passes).toHaveLength(1);
+  });
+
   test('showing another loop while one plays starts that one, or stops when it is empty', async () => {
     await record([KICKS, SNARES]);
     session.addLoop();

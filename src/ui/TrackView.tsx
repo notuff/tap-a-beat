@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/ho
 import { buildBlocks, loopsWithHits } from '../arrange/build.ts';
 import { newId } from '../store/project.ts';
 import { addBlock, hasRoom, MAX_TRACK_BARS, moveBlock, NEW_BLOCK_BARS, removeBlock, trackBars } from '../store/track.ts';
+import { keyBelongsTo } from '../input/keys.ts';
 import type { Block, Variation } from '../types.ts';
 import { BlockTools } from './BlockTools.tsx';
 import { useDrag } from './drag.ts';
@@ -12,7 +13,6 @@ import { barsText, trackTime } from './track-text.ts';
 
 const NAMES: Record<Variation, string> = { full: 'Full', light: 'Light', bare: 'Bare', lift: 'Lift' };
 const HELP = 'Click a block to change it. To move it, drag it by the dots, or press Alt with left or right.';
-const READY = 'Your track is ready. Undo brings the old one back.';
 
 /** Marks the block you hear now. Works on the page directly, because it runs with every frame. */
 function useNowPlaying(session: Session, active: boolean, list: RefObject<HTMLElement | null>) {
@@ -46,7 +46,7 @@ export function TrackView({ session, state, drawWav }: { session: Session; state
   const playing = mode === 'track';
   const [chosenId, setChosenId] = useState<string | null>(null);
   /** The track that "Build it for me" made, for as long as nothing in it changes. */
-  const [built, setBuilt] = useState<Block[] | null>(null);
+  const [built, setBuilt] = useState<{ track: Block[]; hadOne: boolean } | null>(null);
   const [exporting, setExporting] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLOListElement>(null);
@@ -60,18 +60,21 @@ export function TrackView({ session, state, drawWav }: { session: Session; state
   useNowPlaying(session, playing, list);
   const { drag, gripOf } = useDrag(list, (id, to) => session.change(p => moveBlock(p, id, to)), setChosenId);
 
-  // A block that moves or goes away would take the keyboard focus with it.
+  // A block that moves or goes away would take the keyboard focus with it. So would a button that goes off
+  // while you press it, and then the next Enter would start a recording.
   useLayoutEffect(() => {
-    if (focusNext.current === null) return;
-    root.current!.querySelector<HTMLElement>(focusNext.current)?.focus();
+    const el = document.activeElement;
+    const isOff = el instanceof HTMLButtonElement && el.disabled && root.current!.contains(el);
+    const next = focusNext.current ?? (isOff ? '[data-block][aria-pressed=true]' : null);
     focusNext.current = null;
+    if (next) root.current!.querySelector<HTMLElement>(next)?.focus();
   });
   const focusBlock = (block: Block | undefined) => { focusNext.current = block ? `[data-block="${block.id}"]` : '[data-add]'; };
 
   const build = () => {
     session.change(p => ({ ...p, track: buildBlocks(p, newId) }));
     setChosenId(null);
-    setBuilt(session.state().project.track);
+    setBuilt({ track: session.state().project.track, hadOne: track.length > 0 });
   };
   const add = () => {
     session.change(p => addBlock(p, loop.id, chosenId ?? undefined));
@@ -83,21 +86,34 @@ export function TrackView({ session, state, drawWav }: { session: Session; state
     setChosenId(null);
     session.change(p => removeBlock(p, track[index].id));
   };
+  // For the block with the focus, or else the chosen one: after a mouse click nothing has the focus.
   const onKeyDown = (e: KeyboardEvent) => {
-    if (!e.altKey || !e.key.startsWith('Arrow')) return;
-    e.preventDefault(); // Alt with an arrow would otherwise leave the page
-    const from = track.findIndex(block => block.id === (e.target as HTMLElement).dataset.block);
     const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
-    if (from < 0 || !by) return;
-    focusBlock(track[from]);
-    session.change(p => moveBlock(p, track[from].id, from + by));
+    if (!by || !e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented) return;
+    const el = document.activeElement as HTMLElement | null;
+    if (keyBelongsTo(el, e.code) && !el?.closest('.block-tools')) return;
+    const focused = el?.dataset.block;
+    const id = focused ?? chosenId;
+    const from = track.findIndex(block => block.id === id);
+    if (from < 0) return;
+    e.preventDefault(); // Alt with an arrow would otherwise leave the page
+    const to = from + by;
+    if (!track[to]) return;
+    if (focused) focusBlock(track[from]);
+    session.change(p => moveBlock(p, track[from].id, to));
+    if (!focused) root.current!.querySelector(`[data-block="${id}"]`)!.scrollIntoView({ block: 'nearest' });
   };
+  // A layout effect, so that the next key already finds the new order.
+  useLayoutEffect(() => {
+    addEventListener('keydown', onKeyDown);
+    return () => removeEventListener('keydown', onKeyDown);
+  });
 
   const hint = () => {
     if (track.length && isSilent) return TRACK_HINTS.silent;
     if (!withHits.length) return TRACK_HINTS.noLoop;
     if (!track.length) return TRACK_HINTS.empty;
-    if (built === track) return READY;
+    if (built?.track === track) return `Your track is ready. ${built.hadOne ? 'Undo brings the old one back.' : 'Press Play track to hear it.'}`;
     if (!canAdd) return `A track can be ${MAX_TRACK_BARS} bars at most.`;
     return index < 0 ? HELP : '';
   };
@@ -116,7 +132,7 @@ export function TrackView({ session, state, drawWav }: { session: Session; state
       </div>
       <p class="track-hint" role="status">{hint()}</p>
       {track.length > 0 && (
-        <ol class="blocks" ref={list} onKeyDown={onKeyDown}>
+        <ol class="blocks" ref={list}>
           {track.map((block, i) => {
             const isEmpty = !withHits.includes(block.loop);
             const isDragged = drag?.id === block.id && (drag.x !== 0 || drag.y !== 0);
