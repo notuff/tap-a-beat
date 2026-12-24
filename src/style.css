@@ -215,6 +215,9 @@ dialog::backdrop { background: rgb(20 6 3 / 0.55); }
 
 /* The loop, one column per place */
 .loop { display: grid; gap: 12px; }
+.heading { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; }
+.loop .plain { background: light-dark(#f3e6e1, #3a1a12); }
+.loop .tools [aria-pressed=true] { background: var(--mine); color: var(--panel); }
 .scroller { overflow-x: auto; }
 .grid {
   --cell: 11px;
@@ -244,7 +247,6 @@ dialog::backdrop { background: rgb(20 6 3 / 0.55); }
 .now { grid-row: 1 / 7; pointer-events: none; background: var(--here); }
 .now[hidden] { display: none; }
 .chosen { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; min-height: 48px; }
-.chosen .plain { background: light-dark(#f3e6e1, #3a1a12); }
 .chosen p { max-width: 90ch; color: var(--soft); font-size: 14px; }
 
 @media (pointer: coarse), (max-width: 800px) {

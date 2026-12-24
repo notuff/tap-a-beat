@@ -4,6 +4,7 @@ import { addEdit } from '../store/project.ts';
 import type { DrumId, Edit, PlayHit } from '../types.ts';
 import { DRUM_NAMES, LANE_ORDER } from './drums.ts';
 import { addHit, changeLoudness, gridAction, moveHit, type Place, placeName } from './gridKeys.ts';
+import { LoopTabs } from './LoopTabs.tsx';
 import type { Session, SessionState } from './session.ts';
 
 const keyOf = (drum: DrumId, slot: number) => `${drum}/${slot}`;
@@ -85,10 +86,13 @@ export function LoopGrid({ session, state }: { session: Session; state: SessionS
 
   return (
     <div class="loop">
-      <h2>Your loop</h2>
+      <div class="heading">
+        <h2>Loop {loop.id}</h2>
+        <LoopTabs session={session} state={state} />
+      </div>
       <div class="scroller">
         <div
-          class="grid" role="grid" aria-label="Your loop" aria-describedby="grid-help" ref={root}
+          class="grid" role="grid" aria-label={`Loop ${loop.id}`} aria-describedby="grid-help" ref={root}
           style={{ '--places': total }} onKeyDown={onKeyDown} onClick={onClick}
         >
           <div class="now" ref={marker} hidden />

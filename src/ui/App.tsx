@@ -153,7 +153,7 @@ export function App({ session, practice }: { session: Session; practice: Practic
               </div>
             </div>
           </section>
-          <section class="band paper" aria-label="Your loop">
+          <section class="band paper" aria-label="Your loops">
             <div class="in"><LoopGrid session={session} state={state} /></div>
           </section>
         </main>
