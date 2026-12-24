@@ -37,8 +37,9 @@ function join(p: Project, parts: Part[], { exact }: Options): Track {
     const start = track.bars * 4 * perBeat;
     for (const hit of fill === undefined ? varied : addFill(varied, fill, shape)) {
       const slot = start + hit.slot;
-      // The player remembers by id what has sounded. With its place in it, a hit that moves counts as a new one.
-      track.hits.push({ ...hit, slot, id: `${hit.drum}/${slot}` });
+      // The player remembers by id what has sounded. With its moment in it, a hit that moves counts as a new
+      // one. In twelfths of a beat, a moment has the same number for straight beats and for triplets.
+      track.hits.push({ ...hit, slot, id: `${hit.drum}/${(slot * 12) / perBeat}` });
     }
     track.starts.push(track.bars);
     track.bars += bars;

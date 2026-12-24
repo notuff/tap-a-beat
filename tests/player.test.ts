@@ -150,6 +150,61 @@ describe('Player', () => {
     expect(started[0].at).toBeCloseTo(1.2, 6);
   });
 
+  test('a track plays once and says when it is over', () => {
+    const { ctx, started, player } = fakeAudio();
+    playing = player;
+    let ended = 0;
+    player.loop(() => ({ hits: [hit('a', 0)], step: 0.1, length: 1 }), 0, () => ended++);
+    for (const at of [0.5, 0.95, 1.5]) { ctx.currentTime = at; player.tick(); }
+    expect([started.length, ended]).toEqual([1, 0]);
+    expect(player.placeAt(0.5)).toBeCloseTo(0.5, 6);
+    expect(player.placeAt(1.2)).toBeNull(); // only ringing out
+    ctx.currentTime = 1.7;
+    player.tick();
+    player.tick();
+    expect([started.length, ended, player.placeAt(0.5)]).toEqual([1, 1, null]);
+  });
+
+  test('a longer track keeps the place, and hits that moved still sound', () => {
+    const { ctx, started, player } = fakeAudio();
+    playing = player;
+    let state = { hits: [hit('kick/0', 0), hit('kick/6', 6)], step: 0.1, length: 1 };
+    player.loop(() => state, 0, () => {});
+    ctx.currentTime = 0.5;
+    player.tick();
+    state = { hits: [hit('kick/10', 10), hit('kick/16', 16)], step: 0.1, length: 2 }; // a block of ten places came in front
+    for (const at of [0.95, 1.55]) { ctx.currentTime = at; player.tick(); }
+    expect(started.map(s => Math.round(s.at * 10))).toEqual([0, 6, 10, 16]);
+  });
+
+  test('in a track, another tempo keeps the place and triplets do not move it', () => {
+    const { ctx, started, player } = fakeAudio();
+    playing = player;
+    let state = { hits: [hit('a', 20)], step: 0.1, length: 3.2 };
+    player.loop(() => state, 0, () => {});
+    ctx.currentTime = 0.8; // place 8 of 32
+    player.tick();
+    state = { hits: [hit('a', 20)], step: 0.2, length: 6.4 };
+    player.tick();
+    expect(player.placeAt(0.8)).toBeCloseTo(0.25, 6);
+    state = { hits: [hit('a', 15)], step: 6.4 / 24, length: 6.4 };
+    player.tick();
+    expect(player.placeAt(0.8)).toBeCloseTo(0.25, 6);
+    ctx.currentTime = 3.15;
+    player.tick();
+    expect(started.map(s => s.at)).toEqual([expect.closeTo(0.8 - 1.6 + 4, 6)]);
+  });
+
+  test('starting in the middle leaves out what came before', () => {
+    const { ctx, started, player } = fakeAudio();
+    playing = player;
+    ctx.currentTime = 5;
+    player.loop(() => ({ hits: [hit('a', 0), hit('b', 10)], step: 0.1, length: 2 }), 4.15, () => {});
+    ctx.currentTime = 5.1;
+    player.tick();
+    expect(started.map(s => s.at)).toEqual([expect.closeTo(5.15, 6)]);
+  });
+
   test('clicks every beat when asked, with the first of each bar higher', () => {
     const { ctx, started, player } = fakeAudio();
     playing = player;

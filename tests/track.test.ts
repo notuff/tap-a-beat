@@ -53,11 +53,13 @@ describe('the track', () => {
     expect(alone.hits.some(h => h.offset > 0.01)).toBe(true);
   });
 
-  test('every hit has its own id, made from its place in the track', () => {
+  test('every hit has its own id, made from its moment in the track, for straight and triplets alike', () => {
     const p = built(A);
     const { hits } = trackOf(p, { exact: false });
     expect(new Set(hits.map(h => h.id)).size).toBe(hits.length);
-    expect(hits.every(h => h.id === `${h.drum}/${h.slot}`)).toBe(true);
+    expect(hits.every(h => h.id === `${h.drum}/${h.slot * 3}`)).toBe(true);
+    const triplets = trackOf({ ...p, perBeat: 3 }, { exact: false }).hits;
+    expect(triplets.every(h => h.id === `${h.drum}/${h.slot * 4}`)).toBe(true);
   });
 
   test('hits stay apart when an edit puts two of one drum on the same place', () => {
