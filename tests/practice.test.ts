@@ -10,19 +10,27 @@ import type { DrumId, Project } from '../src/types.ts';
 import { loopWith, projectWith } from './loops.ts';
 import { MemoryStorage } from './memory-storage.ts';
 
+const beatNamed = (id: string) => BEATS.find(b => b.id === id)!;
+
 describe('the beats', () => {
-  test('are eight, from easy to hard, each with its own id and name', () => {
-    expect(BEATS).toHaveLength(8);
-    expect(new Set(BEATS.map(b => b.id)).size).toBe(8);
-    expect(new Set(BEATS.map(b => b.name)).size).toBe(8);
+  test('are sixteen, from easy to hard, each with its own id, name and pattern', () => {
+    expect(BEATS).toHaveLength(16);
+    expect(new Set(BEATS.map(b => b.id)).size).toBe(16);
+    expect(new Set(BEATS.map(b => b.name)).size).toBe(16);
+    expect(new Set(BEATS.map(b => JSON.stringify(b.lanes))).size).toBe(16);
     const levels = BEATS.map(b => ['Very easy', 'Easy', 'Medium', 'Hard'].indexOf(b.level));
     expect(levels).toEqual([...levels].sort());
     expect(levels).not.toContain(-1);
   });
 
+  test('the first eight keep their ids, because progress is stored under them', () => {
+    expect(BEATS.map(b => b.id)).toEqual(expect.arrayContaining(['first', 'steady', 'dance', 'rocking', 'sway', 'nod', 'island', 'busy']));
+  });
+
   for (const beat of BEATS) {
     test(`${beat.name} is written down right`, () => {
-      for (const lane of Object.values(beat.lanes)) expect(lane).toMatch(new RegExp(`^[x.]{${beat.perBeat * 4}}$`));
+      for (const lane of Object.values(beat.lanes)) expect(lane).toMatch(new RegExp(`^[x.]{${barsIn(beat) * beat.perBeat * 4}}$`));
+      expect([1, 2]).toContain(barsIn(beat));
       expect([...beat.steps].sort()).toEqual(Object.keys(beat.lanes).sort() as DrumId[]);
       expect(beat.steps.length).toBeGreaterThanOrEqual(3);
       // One mistake is allowed, so a step with fewer hits would pass too easily.
@@ -34,6 +42,7 @@ describe('the beats', () => {
       const place = 60 / beat.bpm / beat.perBeat;
       for (const drum of beat.steps) {
         const slots = hitsOf(beat, [drum]).map(h => h.slot);
+        slots.push(slots[0] + placesInRound(beat)); // the next round follows at once
         for (let i = 1; i < slots.length; i++) expect((slots[i] - slots[i - 1]) * place).toBeGreaterThan(0.2);
       }
     });
@@ -102,10 +111,10 @@ describe('words', () => {
   test('where the hits are, without music terms', () => {
     expect(placesText(BEATS[0], 'kick')).toBe('beat 1, beat 3');
     expect(placesText(BEATS[0], 'hat')).toBe('every beat');
-    expect(placesText(BEATS[1], 'hat')).toBe('every half beat');
-    expect(placesText(BEATS[4], 'hat')).toBe('every third of a beat');
-    expect(placesText(BEATS[7], 'kick')).toBe('beat 1, beat 1 and a half, beat 3 and a half, beat 4 and a quarter');
-    expect(placesText(BEATS[7], 'snare')).toBe('beat 2, beat 4, beat 4 and three quarters');
+    expect(placesText(beatNamed('steady'), 'hat')).toBe('every half beat');
+    expect(placesText(beatNamed('sway'), 'hat')).toBe('every third of a beat');
+    expect(placesText(beatNamed('busy'), 'kick')).toBe('beat 1, beat 1 and a half, beat 3 and a half, beat 4 and a quarter');
+    expect(placesText(beatNamed('busy'), 'snare')).toBe('beat 2, beat 4, beat 4 and three quarters');
     expect(describeBeat(BEATS[0])).toBe('First beat, one bar, played twice. Kick on beat 1, beat 3. Snare on beat 2, beat 4. Hi-hat on every beat.');
   });
 
@@ -289,7 +298,8 @@ describe('practising', () => {
   });
 
   test('after the last beat there is nothing more to go to', async () => {
-    practice.choose({ beat: BEATS[7].id, speed: 'full', step: BEATS[7].steps.length - 1 });
+    const last = BEATS.at(-1)!;
+    practice.choose({ beat: last.id, speed: 'full', step: last.steps.length - 1 });
     await practice.start();
     rounds(2);
     expect(at()).toMatchObject({ stepDone: true, nextUp: null, status: 'Well done! That was the last beat, at full speed.' });

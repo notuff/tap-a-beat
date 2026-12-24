@@ -122,7 +122,7 @@ test('speeds that come out the same are shown once', () => {
 
 test('the pattern is also there in words', () => {
   expect(placesText(BEATS[0], 'kick')).toBe('beat 1, beat 3');
-  expect(placesText(BEATS[2], 'openhat')).toBe('beat 1 and a half, beat 2 and a half, beat 3 and a half, beat 4 and a half');
+  expect(placesText(BEATS.find(b => b.id === 'dance')!, 'openhat')).toBe('beat 1 and a half, beat 2 and a half, beat 3 and a half, beat 4 and a half');
   show();
   expect(document.querySelector('.bars')!.getAttribute('aria-label')).toContain('Snare on beat 2, beat 4.');
 });

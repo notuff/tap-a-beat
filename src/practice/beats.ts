@@ -32,12 +32,24 @@ export const BEATS: ReadyBeat[] = [
     lanes: { kick: 'x.......x.......', snare: '....x.......x...', hat: 'x...x...x...x...' },
   },
   {
+    id: 'walking', name: 'Walking', level: 'Very easy', bpm: 84, perBeat: 4, steps: ['kick', 'snare', 'hat'],
+    lanes: { kick: 'x...x...x...x...', snare: '....x.......x...', hat: 'x...x...x...x...' },
+  },
+  {
     id: 'steady', name: 'Steady rock', level: 'Easy', bpm: 90, perBeat: 4, steps: ['kick', 'snare', 'hat'],
     lanes: { kick: 'x.......x.......', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.x.' },
   },
   {
+    id: 'big', name: 'Big and slow', level: 'Easy', bpm: 72, perBeat: 4, steps: ['kick', 'snare', 'hat'],
+    lanes: { kick: 'x.....x.........', snare: '........x.......', hat: 'x...x...x...x...' },
+  },
+  {
     id: 'dance', name: 'Dance floor', level: 'Easy', bpm: 118, perBeat: 4, steps: ['kick', 'clap', 'openhat'],
     lanes: { kick: 'x...x...x...x...', clap: '....x.......x...', openhat: '..x...x...x...x.' },
+  },
+  {
+    id: 'toms', name: 'Tom steps', level: 'Easy', bpm: 90, perBeat: 4, steps: ['kick', 'snare', 'tom'],
+    lanes: { kick: 'x...x...x...x...', snare: '....x.......x...', tom: '..x...x...x...x.' },
   },
   {
     id: 'rocking', name: 'Rocking kick', level: 'Medium', bpm: 95, perBeat: 4, steps: ['kick', 'snare', 'hat'],
@@ -52,12 +64,45 @@ export const BEATS: ReadyBeat[] = [
     lanes: { kick: 'x.....x...x.....', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.x.' },
   },
   {
+    id: 'answer', name: 'Question and answer', level: 'Medium', bpm: 95, perBeat: 4, steps: ['kick', 'snare', 'hat'],
+    lanes: {
+      kick: 'x.......x.......x.....x...x.....',
+      snare: '....x.......x.......x.......x...',
+      hat: 'x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.',
+    },
+  },
+  {
+    id: 'shuffle', name: 'Bouncy shuffle', level: 'Medium', bpm: 92, perBeat: 3, steps: ['kick', 'snare', 'hat'],
+    lanes: { kick: 'x.....x.....', snare: '...x.....x..', hat: 'x.xx.xx.xx.x' },
+  },
+  {
+    id: 'open', name: 'Open door', level: 'Medium', bpm: 92, perBeat: 4, steps: ['kick', 'snare', 'hat', 'openhat'],
+    lanes: { kick: 'x.......x.......', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x...', openhat: '..............x.' },
+  },
+  {
     id: 'island', name: 'Island clap', level: 'Hard', bpm: 100, perBeat: 4, steps: ['kick', 'clap', 'openhat'],
     lanes: { kick: 'x...x...x...x...', clap: 'x..x..x...x.x...', openhat: '..x...x...x...x.' },
   },
   {
     id: 'busy', name: 'Busy fingers', level: 'Hard', bpm: 92, perBeat: 4, steps: ['kick', 'snare', 'hat'],
     lanes: { kick: 'x.x.......x..x..', snare: '....x.......x..x', hat: 'x.x.x.x.x.x.x.x.' },
+  },
+  {
+    id: 'broken', name: 'Broken beat', level: 'Hard', bpm: 94, perBeat: 4, steps: ['kick', 'snare', 'hat'],
+    lanes: {
+      kick: 'x.x.......x.....x.x.......x..x..',
+      snare: '....x..x....x.......x..x....x..x',
+      hat: 'x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.',
+    },
+  },
+  {
+    id: 'finish', name: 'Big finish', level: 'Hard', bpm: 90, perBeat: 4, steps: ['kick', 'snare', 'hat', 'tom'],
+    lanes: {
+      kick: 'x.......x.......x.......x.......',
+      snare: '....x.......x.......x...x.x.....',
+      hat: 'x.x.x.x.x.x.x.x.x.x.x.x.........',
+      tom: '............................x.x.',
+    },
   },
 ];
 
