@@ -5,12 +5,15 @@ import type { LoopState } from '../src/audio/player.ts';
 import { createPractice, type Practice } from '../src/practice/practice.ts';
 import { addPass } from '../src/store/project.ts';
 import type { Block } from '../src/types.ts';
+import { trackOf } from '../src/arrange/track.ts';
+import { readDrumMidi } from '../tools/midi.ts';
 import { App } from '../src/ui/App.tsx';
 import { createSession, type Session } from '../src/ui/session.ts';
 import { loopWith } from './loops.ts';
 
 let session: Session;
 let practice: Practice;
+let drawWav: (sound: LoopState) => Promise<Uint8Array<ArrayBuffer>>;
 let playing: { get: () => LoopState; start: number } | null;
 const ctx = { currentTime: 1, state: 'running' as const, resume: async () => {} };
 const wait = () => new Promise(done => setTimeout(done, 40));
@@ -34,7 +37,7 @@ beforeEach(async () => {
   };
   session = createSession({ ctx, player, now: () => 2 });
   practice = createPractice({ ctx, player, quiet: () => false });
-  render(<App session={session} practice={practice} />, document.body);
+  render(<App session={session} practice={practice} drawWav={sound => drawWav(sound)} />, document.body);
   await wait();
 });
 afterEach(async () => {
@@ -42,6 +45,12 @@ afterEach(async () => {
   render(null, document.body);
   await wait();
 });
+
+const tapLoop = async (id: 'A' | 'B' = 'A') => {
+  const [pass] = loopWith(id, 4, { kick: [0, 8], snare: [4, 12], hat: [0, 4, 8, 12] }, { snare: 0.02 }).passes;
+  session.change(p => addPass(p, id, pass));
+  await wait();
+};
 
 describe('choosing a loop', () => {
   const pressed = () => buttons().filter(b => /^Loop [A-D]$/.test(nameOf(b)) && b.getAttribute('aria-pressed') === 'true').map(nameOf);
@@ -87,11 +96,6 @@ describe('the track', () => {
   const short = () => track().map(b => `${b.loop} ${b.variation} ${b.bars}`);
   const cards = () => [...document.querySelectorAll<HTMLButtonElement>('.blocks button')];
   const text = () => document.querySelector('.track')!.textContent!;
-  const tapLoop = async (id: 'A' | 'B' = 'A') => {
-    const [pass] = loopWith(id, 4, { kick: [0, 8], snare: [4, 12], hat: [0, 4, 8, 12] }).passes;
-    session.change(p => addPass(p, id, pass));
-    await wait();
-  };
   const choose = async (label: string, value: string) => {
     const field = [...document.querySelectorAll('.track label')].find(l => l.textContent === label)!;
     const select = document.getElementById(field.getAttribute('for')!) as HTMLSelectElement;
@@ -231,5 +235,89 @@ describe('the track', () => {
     expect(cards()[0].textContent).toContain('empty');
     expect(button('Play track').disabled).toBe(true);
     expect(text()).toContain('The blocks in your track are still empty.');
+  });
+});
+
+describe('export', () => {
+  const sheet = () => document.querySelector('dialog')!.textContent!;
+  let saved: { name: string; blob: Blob }[];
+  const real = { create: URL.createObjectURL, click: HTMLAnchorElement.prototype.click };
+  beforeEach(() => {
+    saved = [];
+    let blob: Blob;
+    drawWav = async () => new Uint8Array([1, 2, 3]);
+    URL.createObjectURL = x => { blob = x as Blob; return 'blob:x'; };
+    HTMLAnchorElement.prototype.click = function () { saved.push({ name: this.download, blob }); };
+  });
+  afterEach(() => {
+    URL.createObjectURL = real.create;
+    HTMLAnchorElement.prototype.click = real.click;
+  });
+
+  test('says what it saves: the track, or else the loop on the screen', async () => {
+    expect(button('Export').disabled).toBe(true);
+    await tapLoop();
+    await click('Export');
+    expect(sheet()).toContain('Your track is still empty, so this saves loop A once.');
+    await click('Close');
+    await click('Build it for me');
+    await click('Export');
+    expect(sheet()).toContain('The whole track: 34 bars, 1:26.');
+    expect(sheet()).not.toContain('exact');
+  });
+
+  test('always the tidied beat, also while you compare', async () => {
+    await tapLoop();
+    await click('Build it for me');
+    session.setExact(true);
+    await wait();
+    let drawn: LoopState | null = null;
+    drawWav = async sound => { drawn = sound; return new Uint8Array([1, 2, 3]); };
+    await click('Export');
+    expect(sheet()).toContain('This saves your tidied beat, not the exact one.');
+    await click('Save as WAV');
+    const { hits } = trackOf(session.state().project, { exact: false });
+    expect(drawn!.hits).toEqual(hits);
+    expect(hits.some(h => h.offset > 0.01)).toBe(true);
+    expect(drawn!.length).toBeCloseTo((34 * 4 * 60) / 95, 6);
+    expect(saved.map(s => [s.name, s.blob.type, s.blob.size])).toEqual([['Beat 1.wav', 'audio/wav', 3]]);
+  });
+
+  test('MIDI has every hit', async () => {
+    await tapLoop();
+    await click('Export');
+    await click('Save as MIDI');
+    expect(saved[0].name).toBe('Beat 1.mid');
+    expect(readDrumMidi(new Uint8Array(await saved[0].blob.arrayBuffer())).notes).toHaveLength(4 * 8);
+  });
+
+  test('says that it is busy, and stops the music meanwhile', async () => {
+    await tapLoop();
+    await click('Build it for me');
+    await click('Play track');
+    let finish = (_: Uint8Array<ArrayBuffer>) => {};
+    drawWav = () => new Promise(done => { finish = done; });
+    await click('Export');
+    await click('Save as WAV');
+    expect(session.state().mode).toBe('idle');
+    expect(button('Making the file...').disabled).toBe(true);
+    expect(saved).toHaveLength(0);
+    finish(new Uint8Array([1]));
+    await wait();
+    expect(button('Save as WAV').disabled).toBe(false);
+    expect(saved).toHaveLength(1);
+  });
+
+  test('when it fails you can try again', async () => {
+    await tapLoop();
+    drawWav = async () => { throw new Error('no memory'); };
+    await click('Export');
+    await click('Save as WAV');
+    expect(sheet()).toContain('The sound file could not be made. Try a shorter track.');
+    expect(saved).toHaveLength(0);
+    drawWav = async () => new Uint8Array([1]);
+    await click('Save as WAV');
+    expect(saved).toHaveLength(1);
+    expect(sheet()).not.toContain('could not be made');
   });
 });

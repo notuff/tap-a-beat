@@ -1,19 +1,26 @@
 import { render } from 'preact';
 import { Player } from '../audio/player.ts';
-import { makeKit } from '../audio/sounds.ts';
+import { makeKit, RATE } from '../audio/sounds.ts';
+import { drawTrack, encodeWav } from '../audio/wav.ts';
 import { createPractice } from '../practice/practice.ts';
 import { App } from './App.tsx';
+import type { DrawWav } from './ExportMenu.tsx';
 import { createSession } from './session.ts';
 
 const root = document.getElementById('app')!;
 
 async function start(): Promise<void> {
   const ctx = new AudioContext({ latencyHint: 'interactive' });
-  const player = new Player(ctx, await makeKit());
+  const kit = await makeKit();
+  const player = new Player(ctx, kit);
   const session = createSession({ ctx, player, now: Date.now });
   const practice = createPractice({ ctx, player, quiet: () => session.state().settings.quietPads });
+  const drawWav: DrawWav = async sound => {
+    await new Promise(done => setTimeout(done, 50)); // so that you first see that it is busy
+    return encodeWav(drawTrack(kit, sound), RATE);
+  };
   root.replaceChildren();
-  render(<App session={session} practice={practice} />, root);
+  render(<App session={session} practice={practice} drawWav={drawWav} />, root);
 }
 
 start().catch(error => {

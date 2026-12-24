@@ -75,6 +75,10 @@ export const TRACK_HINTS = {
   silent: 'The blocks in your track are still empty. Record a loop first.',
 };
 
+/** A track in seconds, as the player and the WAV need it. */
+export const soundOf = ({ hits, bars }: Track, { bpm, perBeat }: Project): LoopState =>
+  ({ hits, step: 60 / bpm / perBeat, length: (bars * 4 * 60) / bpm });
+
 const TICK_MS = 30;
 const PLAY_LEAD_IN = 0.15;
 
@@ -158,10 +162,10 @@ export function createSession(o: {
 
   /** The track from some bar on: what comes before may not sound while it waits to start. */
   const trackState = (firstBar: number): LoopState => {
-    const { bpm, perBeat } = history.get();
-    const { hits, bars } = track();
-    const first = firstBar * 4 * perBeat;
-    return { hits: first ? hits.filter(hit => hit.slot >= first) : hits, step: 60 / bpm / perBeat, length: (bars * 4 * 60) / bpm };
+    const project = history.get();
+    const sound = soundOf(track(), project);
+    const first = firstBar * 4 * project.perBeat;
+    return first ? { ...sound, hits: sound.hits.filter(hit => hit.slot >= first) } : sound;
   };
 
   const storeSettings = (patch: Partial<Settings>) => {

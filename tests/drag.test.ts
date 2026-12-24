@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { dropIndex } from '../src/ui/drag.ts';
-import { trackTime } from '../src/ui/TrackView.tsx';
+import { trackTime } from '../src/ui/track-text.ts';
 
 const box = (left: number, top: number) => ({ left, top, width: 100, height: 40 });
 const row = [box(0, 0), box(110, 0), box(0, 50)]; // the third one is on the next line

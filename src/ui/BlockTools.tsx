@@ -2,6 +2,7 @@ import { nextFill } from '../arrange/fills.ts';
 import { BLOCK_BARS, changeBlock, copyBlock, hasRoom, moveBlock } from '../store/track.ts';
 import type { Block, LoopId, Variation } from '../types.ts';
 import type { Session, SessionState } from './session.ts';
+import { barsText } from './track-text.ts';
 
 const VARIATIONS: Record<Variation, string> = {
   full: 'Full: the whole loop',
@@ -9,8 +10,6 @@ const VARIATIONS: Record<Variation, string> = {
   bare: 'Bare: only the kick',
   lift: 'Lift: with an open hi-hat',
 };
-
-export const barsText = (bars: number): string => `${bars} ${bars === 1 ? 'bar' : 'bars'}`;
 
 /** Everything you can do with the chosen block. */
 export function BlockTools({ session, state, block, index, onCopy, onRemove }: {

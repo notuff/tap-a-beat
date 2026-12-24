@@ -26,7 +26,7 @@ beforeEach(async () => {
   const player = { hit(drum: DrumId) { heard.push(drum); }, click() {}, loop() {}, stop() { stops++; }, placeAt: () => null };
   session = createSession({ ctx, player, now: () => 2 });
   practice = createPractice({ ctx, player, quiet: () => session.state().settings.quietPads });
-  render(<App session={session} practice={practice} />, document.body);
+  render(<App session={session} practice={practice} drawWav={async () => new Uint8Array()} />, document.body);
   await wait();
 });
 afterEach(async () => {

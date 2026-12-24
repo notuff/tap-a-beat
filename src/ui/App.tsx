@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useReducer, useState } from 'preact/hooks';
 import { attachKeys, keyBelongsTo, type OnTap } from '../input/keys.ts';
 import type { Practice } from '../practice/practice.ts';
+import type { DrawWav } from './ExportMenu.tsx';
 import { Learn, mainAction } from './Learn.tsx';
 import { LoopGrid } from './LoopGrid.tsx';
 import { flashPad, Pads } from './Pads.tsx';
@@ -48,7 +49,7 @@ function releaseFocus(): void {
 
 const isLearning = (session: Session): boolean => session.state().settings.part === 'learn';
 
-export function App({ session, practice }: { session: Session; practice: Practice }) {
+export function App({ session, practice, drawWav }: { session: Session; practice: Practice; drawWav: DrawWav }) {
   const [open, setOpen] = useState<'projects' | 'settings' | null>(null);
   const [, redraw] = useReducer((n: number, _: void) => n + 1, 0);
   useEffect(() => session.subscribe(() => redraw()), [session]);
@@ -158,7 +159,7 @@ export function App({ session, practice }: { session: Session; practice: Practic
             <div class="in"><LoopGrid session={session} state={state} /></div>
           </section>
           <section class="band" aria-label="Your track">
-            <div class="in"><TrackView session={session} state={state} /></div>
+            <div class="in"><TrackView session={session} state={state} drawWav={drawWav} /></div>
           </section>
         </main>
       )}

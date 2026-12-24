@@ -4,19 +4,15 @@ import { buildBlocks, loopsWithHits } from '../arrange/build.ts';
 import { newId } from '../store/project.ts';
 import { addBlock, hasRoom, MAX_TRACK_BARS, moveBlock, NEW_BLOCK_BARS, removeBlock, trackBars } from '../store/track.ts';
 import type { Block, Variation } from '../types.ts';
-import { barsText, BlockTools } from './BlockTools.tsx';
+import { BlockTools } from './BlockTools.tsx';
 import { useDrag } from './drag.ts';
+import { type DrawWav, ExportMenu } from './ExportMenu.tsx';
 import { type Session, type SessionState, TRACK_HINTS } from './session.ts';
+import { barsText, trackTime } from './track-text.ts';
 
 const NAMES: Record<Variation, string> = { full: 'Full', light: 'Light', bare: 'Bare', lift: 'Lift' };
 const HELP = 'Click a block to change it. To move it, drag it by the dots, or press Alt with left or right.';
 const READY = 'Your track is ready. Undo brings the old one back.';
-
-/** How long so many bars last, such as "1:26". */
-export function trackTime(bars: number, bpm: number): string {
-  const seconds = Math.round((bars * 4 * 60) / bpm);
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-}
 
 /** Marks the block you hear now. Works on the page directly, because it runs with every frame. */
 function useNowPlaying(session: Session, active: boolean, list: RefObject<HTMLElement | null>) {
@@ -44,13 +40,14 @@ function useNowPlaying(session: Session, active: boolean, list: RefObject<HTMLEl
   }, [session, active]);
 }
 
-export function TrackView({ session, state }: { session: Session; state: SessionState }) {
+export function TrackView({ session, state, drawWav }: { session: Session; state: SessionState; drawWav: DrawWav }) {
   const { project, loop, mode } = state;
   const { track, bpm } = project;
   const playing = mode === 'track';
   const [chosenId, setChosenId] = useState<string | null>(null);
   /** The track that "Build it for me" made, for as long as nothing in it changes. */
   const [built, setBuilt] = useState<Block[] | null>(null);
+  const [exporting, setExporting] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLOListElement>(null);
   const focusNext = useRef<string | null>(null);
@@ -114,6 +111,7 @@ export function TrackView({ session, state }: { session: Session; state: Session
         </button>
         <button type="button" class="plain" disabled={!withHits.length} onClick={build}>Build it for me</button>
         <button type="button" class="plain" data-add disabled={!canAdd} onClick={add}>Add a block</button>
+        <button type="button" class="plain" disabled={mode === 'recording' || (isSilent && !state.hits.length)} onClick={() => setExporting(true)}>Export</button>
         {bars > 0 && <p class="size">{barsText(bars)}, {trackTime(bars, bpm)}</p>}
       </div>
       <p class="track-hint" role="status">{hint()}</p>
@@ -147,6 +145,7 @@ export function TrackView({ session, state }: { session: Session; state: Session
       {index >= 0 && (
         <BlockTools session={session} state={state} block={track[index]} index={index} onCopy={setChosenId} onRemove={remove} />
       )}
+      {exporting && <ExportMenu session={session} state={state} drawWav={drawWav} onClose={() => setExporting(false)} />}
     </div>
   );
 }
