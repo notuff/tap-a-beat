@@ -1,4 +1,4 @@
-import type { Bars, Edit, Loop, Pass, PerBeat, Project } from '../types.ts';
+import type { Bars, Edit, Loop, LoopId, Pass, PerBeat, Project } from '../types.ts';
 
 export const MIN_BPM = 50;
 export const MAX_BPM = 180;
@@ -10,7 +10,7 @@ export function newId(): string {
 
 export function newProject(now: number, name = 'Beat 1'): Project {
   return {
-    version: 1,
+    version: 2,
     id: newId(),
     name,
     bpm: 95,
@@ -18,6 +18,7 @@ export function newProject(now: number, name = 'Beat 1'): Project {
     tidy: 0.8,
     naturalVolume: true,
     loops: [{ id: 'A', bars: 4, passes: [], edits: [] }],
+    track: [],
     savedAt: now,
   };
 }
@@ -30,22 +31,22 @@ export function clampBpm(input: unknown, fallback: number): number {
   return Math.max(MIN_BPM, Math.min(MAX_BPM, Math.round(bpm)));
 }
 
-function changeLoop(p: Project, loopId: Loop['id'], change: (loop: Loop) => Loop): Project {
+function changeLoop(p: Project, loopId: LoopId, change: (loop: Loop) => Loop): Project {
   return { ...p, loops: p.loops.map(loop => (loop.id === loopId ? change(loop) : loop)) };
 }
 
-export const addPass = (p: Project, loopId: Loop['id'], pass: Pass): Project =>
+export const addPass = (p: Project, loopId: LoopId, pass: Pass): Project =>
   changeLoop(p, loopId, loop => ({ ...loop, passes: [...loop.passes, pass] }));
 
 /** Also notes which passes the edit came after, so that later layers go on top of it. */
-export const addEdit = (p: Project, loopId: Loop['id'], edit: Edit): Project =>
+export const addEdit = (p: Project, loopId: LoopId, edit: Edit): Project =>
   changeLoop(p, loopId, loop => ({ ...loop, edits: [...loop.edits, { ...edit, after: loop.passes.length }] }));
 
 /** True once a loop has taps or hits put in by hand. Their places depend on the length and feel. */
 export const isStarted = (loop: Loop): boolean => loop.passes.length > 0 || loop.edits.length > 0;
 
 /** The length of a loop is fixed once something is in it. */
-export function setBars(p: Project, loopId: Loop['id'], bars: Bars): Project {
+export function setBars(p: Project, loopId: LoopId, bars: Bars): Project {
   if (p.loops.some(loop => loop.id === loopId && isStarted(loop))) return p;
   return changeLoop(p, loopId, loop => ({ ...loop, bars }));
 }

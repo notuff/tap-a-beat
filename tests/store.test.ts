@@ -6,6 +6,7 @@ import { addEdit, addPass, clampBpm, newProject, setBars, setFeel } from '../src
 import {
   defaultSettings, deleteProject, fromFile, listProjects, loadProject, loadSettings, saveProject, saveSettings, toFile,
 } from '../src/store/storage.ts';
+import { addBlock, changeBlock } from '../src/store/track.ts';
 import type { Edit, Project } from '../src/types.ts';
 import { MemoryStorage } from './memory-storage.ts';
 
@@ -21,14 +22,16 @@ const edits: Edit[] = [
   { kind: 'vel', hit: 'p1:0', vel: 0.4 },
   { kind: 'delete', hit: 'p1:1' },
 ];
-const edited = edits.reduce((p, e) => addEdit(p, 'A', e), withPass);
+const looped = edits.reduce((p, e) => addEdit(p, 'A', e), withPass);
+const twoBlocks = addBlock(addBlock(looped, 'A'), 'A');
+const edited = changeBlock(twoBlocks, twoBlocks.track[1].id, { variation: 'lift', bars: 3, fill: 4 });
 
 let s: Storage;
 beforeEach(() => { s = new MemoryStorage(); });
 
 describe('project', () => {
   test('a new one is ready to tap', () => {
-    expect(fresh).toMatchObject({ version: 1, name: 'Beat 1', bpm: 95, perBeat: 4, tidy: 0.8, naturalVolume: true });
+    expect(fresh).toMatchObject({ version: 2, track: [], name: 'Beat 1', bpm: 95, perBeat: 4, tidy: 0.8, naturalVolume: true });
     expect(fresh.loops).toEqual([{ id: 'A', bars: 4, passes: [], edits: [] }]);
     expect(newProject(100).id).not.toBe(fresh.id);
   });
@@ -190,7 +193,13 @@ describe('files', () => {
   });
 
   test('a newer version is recognised', () => {
-    expect(fromFile('{"version":2}')).toEqual({ ok: false, why: 'newer' });
+    expect(fromFile('{"version":3}')).toEqual({ ok: false, why: 'newer' });
+  });
+
+  test('a beat from before there were tracks opens with an empty one', () => {
+    const { track, ...old } = JSON.parse(toFile(edited));
+    expect(track).toHaveLength(2);
+    expect(fromFile(JSON.stringify({ ...old, version: 1 }))).toEqual({ ok: true, project: { ...edited, track: [] } });
   });
 
   const change = (path: string, value: unknown) => {
@@ -205,7 +214,14 @@ describe('files', () => {
     ['empty', ''],
     ['null', 'null'],
     ['a list', '[]'],
-    ['only a version', '{"version":1}'],
+    ['only a version', '{"version":2}'],
+    ['no track', change('track', undefined)],
+    ['a block of a loop that is not there', change('track.0.loop', 'B')],
+    ['a block of 5 bars', change('track.0.bars', 5)],
+    ['an unknown variation', change('track.0.variation', 'loud')],
+    ['a fill below zero', change('track.1.fill', -1)],
+    ['two blocks with one id', change('track.1.id', edited.track[0].id)],
+    ['a track that is too long', change('track', Array.from({ length: 9 }, (_, i) => ({ ...edited.track[0], id: `b${i}`, bars: 16 })))],
     ['a tempo out of range', change('bpm', 900)],
     ['a tempo that is text', change('bpm', '95')],
     ['an unknown feel', change('perBeat', 5)],

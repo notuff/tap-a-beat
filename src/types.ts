@@ -28,10 +28,17 @@ export type Edit = { after?: number } & (
   | { kind: 'add'; id: string; drum: DrumId; slot: number; vel: number }
 );
 
-export interface Loop { id: 'A' | 'B' | 'C' | 'D'; bars: Bars; passes: Pass[]; edits: Edit[] }
+export type LoopId = 'A' | 'B' | 'C' | 'D';
+export interface Loop { id: LoopId; bars: Bars; passes: Pass[]; edits: Edit[] }
+
+/** What a block does with its loop: all of it, without snare and clap, only the kick, or with an open hi-hat on top. */
+export type Variation = 'full' | 'light' | 'bare' | 'lift';
+
+/** One part of the track. `fill` is the number of the run on snare and tom it ends with. Without it, there is none. */
+export interface Block { id: string; loop: LoopId; variation: Variation; bars: number; fill?: number }
 
 export interface Project {
-  version: 1;
+  version: 2;
   id: string;
   name: string;
   bpm: number;
@@ -39,6 +46,7 @@ export interface Project {
   tidy: number;
   naturalVolume: boolean;
   loops: Loop[];
+  track: Block[];
   savedAt: number;
 }
 

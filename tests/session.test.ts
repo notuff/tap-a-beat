@@ -433,7 +433,7 @@ describe('files', () => {
   });
 
   test.each([
-    ['{"version":2}', 'This file was made with a newer version of Tap a beat.'],
+    ['{"version":3}', 'This file was made with a newer version of Tap a beat.'],
     ['nope', "This file can't be read. Nothing was changed."],
   ])('%s is refused and the open project stays', async (text, message) => {
     await record([KICKS]);

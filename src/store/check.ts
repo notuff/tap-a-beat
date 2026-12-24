@@ -1,8 +1,11 @@
 // Reads projects from files and from the browser's storage. Anything can be in there, so every
 // field is checked, and only the fields we know are taken over.
 import { totalSlots } from '../groove/pass.ts';
-import type { Bars, DrumId, Edit, Loop, Pass, PerBeat, Project, Tap } from '../types.ts';
+import type { Bars, Block, DrumId, Edit, Loop, LoopId, Pass, PerBeat, Project, Tap, Variation } from '../types.ts';
 import { MAX_BPM, MIN_BPM } from './project.ts';
+import { BLOCK_BARS, MAX_TRACK_BARS } from './track.ts';
+
+const VERSION = 2;
 
 class Broken extends Error {}
 
@@ -40,7 +43,9 @@ function oneOf<T>(x: unknown, allowed: readonly T[]): T {
 }
 
 const DRUMS: readonly DrumId[] = ['kick', 'snare', 'clap', 'hat', 'openhat', 'tom'];
-const LOOPS: readonly Loop['id'][] = ['A', 'B', 'C', 'D'];
+const LOOPS: readonly LoopId[] = ['A', 'B', 'C', 'D'];
+const VARIATIONS: readonly Variation[] = ['full', 'light', 'bare', 'lift'];
+const HIGHEST_FILL = 999;
 const drum = (x: unknown) => oneOf(x, DRUMS);
 const bpm = (x: unknown) => number(x, MIN_BPM, MAX_BPM);
 const vel = (x: unknown) => number(x, 0, 1);
@@ -88,12 +93,31 @@ function readLoop(x: unknown, perBeat: PerBeat): Loop {
   };
 }
 
+function readBlock(x: unknown, loops: Loop[]): Block {
+  const o = object(x);
+  const block: Block = {
+    id: text(o.id),
+    loop: oneOf(o.loop, loops.map(loop => loop.id)),
+    variation: oneOf(o.variation, VARIATIONS),
+    bars: oneOf(o.bars, BLOCK_BARS),
+  };
+  return o.fill === undefined ? block : { ...block, fill: whole(o.fill, HIGHEST_FILL) };
+}
+
+function readTrack(x: unknown, loops: Loop[]): Block[] {
+  const track = list(x, block => readBlock(block, loops));
+  if (hasDoubles(track) || track.reduce((sum, block) => sum + block.bars, 0) > MAX_TRACK_BARS) throw new Broken();
+  return track;
+}
+
+const hasDoubles = (items: { id: string }[]): boolean => new Set(items.map(item => item.id)).size < items.length;
+
 function readProject(o: Fields): Project {
   const perBeat = oneOf<PerBeat>(o.perBeat, [4, 3]);
   const loops = list(o.loops, loop => readLoop(loop, perBeat));
-  if (!loops.length || new Set(loops.map(loop => loop.id)).size < loops.length) throw new Broken();
+  if (!loops.length || hasDoubles(loops)) throw new Broken();
   return {
-    version: 1,
+    version: VERSION,
     id: text(o.id),
     name: text(o.name),
     bpm: bpm(o.bpm),
@@ -101,6 +125,8 @@ function readProject(o: Fields): Project {
     tidy: number(o.tidy, 0, 1),
     naturalVolume: oneOf(o.naturalVolume, [true, false]),
     loops,
+    // Version 1 had no track yet.
+    track: o.version === 1 ? [] : readTrack(o.track, loops),
     savedAt: number(o.savedAt),
   };
 }
@@ -110,8 +136,8 @@ export type ReadResult = { ok: true; project: Project } | { ok: false; why: 'new
 export function parseProject(json: string): ReadResult {
   try {
     const o = object(JSON.parse(json));
-    if (typeof o.version === 'number' && o.version > 1) return { ok: false, why: 'newer' };
-    oneOf(o.version, [1]);
+    if (typeof o.version === 'number' && o.version > VERSION) return { ok: false, why: 'newer' };
+    oneOf(o.version, [1, VERSION]);
     return { ok: true, project: readProject(o) };
   } catch {
     return { ok: false, why: 'broken' };
