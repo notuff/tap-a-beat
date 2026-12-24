@@ -49,7 +49,7 @@ Editing hits with the mouse and with the keyboard only was checked by hand in th
 Measured on the sound itself, in both browsers:
 
 - 32 kicks in the WAV are at most 0.011 ms from their place.
-- Eight bars mixed by this app are the same as when the browser draws them with the code that plays the track (difference under 0.0001%).
+- Eight bars mixed by this app are the same as when the browser draws them with the code that plays the track (difference under 0.0001%, with every sound starting on a whole sample).
 - A track of 128 bars at 50 BPM, the longest there is, takes about one second to make and is 54 MB.
 
 In one of five full runs the MIDI file did not appear within five seconds, in Edge with three browsers running. Repeated 36 times, the page handed over the file every time, and it was always there. The first file of a browser that has just started can take two seconds.
