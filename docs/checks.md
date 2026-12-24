@@ -77,6 +77,18 @@ Checked again after the track was added.
 
 In 40 more rounds with the same mistakes, the page was right every time but one. In that one the script itself pressed its first key 66 ms late, because three browsers ran at once, and the page counted that hit as late.
 
+## Your own loops and the eight new beats
+
+Checked on 2026-12-24 in the browser inside the Claude app only, with a script that pressed the keys. Not yet in Chrome and Edge with the built page, as the parts above were.
+
+| What | Result |
+|---|---|
+| Draw a loop of 4 bars with two different halves and press "Practise this loop": it opens with "Bars 1-2" and "Bars 3-4" | ok |
+| Play bars 3-4 with five drums at full speed: two rounds right, and the step is done | ok |
+| The same without the only clap: the round doesn't count, and the tip names the clap | ok |
+| Reload the page: the same loop, part, step and speed, with the finished steps | ok |
+| No sideways scrolling at 360 px, in light and dark | ok |
+
 ## Found and fixed while checking
 
 - The first hit of every bar stood half a place too far to the right in the loop. This came in with the practice part.
@@ -99,6 +111,7 @@ In 40 more rounds with the same mistakes, the page was right every time but one.
 ## Not tested
 
 - Firefox: not installed on this PC
+- The eight new beats by ear: do they sound good, and is the order from easy to hard right?
 - Safari
 - Learning a beat by someone who can't drum: is two good rounds the right goal, and are the tips clear?
 - A real tablet or phone, with real fingers and real sound delay

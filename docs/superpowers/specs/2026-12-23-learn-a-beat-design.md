@@ -78,5 +78,5 @@ You learn timing and using your hands apart from each other. You don't learn to 
 
 ## Later
 
-- Practise a loop you made yourself.
+- Practise a loop you made yourself. Built since, together with eight more beats, see `2026-12-24-own-loops-design.md`.
 - A new beat every day, or beats that others share.

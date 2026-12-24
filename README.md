@@ -8,7 +8,7 @@ A drum machine in your browser. You tap a beat on your keyboard or touch screen,
 - **Fix** single hits: add, move, remove, louder, softer. Everything can be undone.
 - **Build** a track: press "Build it for me" and your loop becomes a track of about a minute and a half, with quiet parts, full parts and fills. Move, copy and change the blocks, or start from nothing. Up to four loops can take part.
 - **Export** the track as sound (WAV) or as MIDI for music software.
-- **Learn** to drum: pick one of eight ready-made beats and play along, one drum at a time. After every round you see which hits were right, early, late or missed.
+- **Learn** to drum: pick one of sixteen ready-made beats, or a loop you made yourself, and play along, one drum at a time. After every round you see which hits were right, early, late or missed.
 - **Keep** it: beats save by themselves in your browser, and you can save them to a file.
 
 There is no account and nothing leaves your device.
@@ -36,6 +36,8 @@ A track is a row of blocks. Each block plays one of your loops for a number of b
 ## How learning a beat works
 
 You start with one drum, at a slow speed, and the computer plays the rest. Two good rounds in a row finish a step, and then the next drum is added. After that you play the whole beat faster. A hit counts as right within 45 milliseconds.
+
+Your own loops are cut into pieces of two bars, so you hear quickly how it went. They keep your own feel, and you are judged against what you hear, not against the exact beat. The [design](docs/superpowers/specs/2026-12-24-own-loops-design.md) has the details.
 
 Every device plays its sound a little late, and the page can't see exactly how much. So it takes out one steady delay per round before it judges you. If that delay is large it says so, but it doesn't claim to know whether it was you or your headphones. The [design](docs/superpowers/specs/2026-12-23-learn-a-beat-design.md) has the details.
 
