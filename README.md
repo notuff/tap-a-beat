@@ -6,6 +6,8 @@ A drum machine in your browser. You tap a beat on your keyboard or touch screen,
 - **Layer** it: record again and the new drum plays on top of the old ones.
 - **Tidy** it with one slider, and compare it with the exact beat to hear the difference.
 - **Fix** single hits: add, move, remove, louder, softer. Everything can be undone.
+- **Build** a track: press "Build it for me" and your loop becomes a track of about a minute and a half, with quiet parts, full parts and fills. Move, copy and change the blocks, or start from nothing. Up to four loops can take part.
+- **Export** the track as sound (WAV) or as MIDI for music software.
 - **Learn** to drum: pick one of eight ready-made beats and play along, one drum at a time. After every round you see which hits were right, early, late or missed.
 - **Keep** it: beats save by themselves in your browser, and you can save them to a file.
 
@@ -32,6 +34,10 @@ Most programs move every hit to the exact beat, and that is what makes a beat so
 
 We tested this on 334 recordings of real drummers with added slips. Keeping the habit came closer to the real playing than the exact beat did in 98% of them. The numbers, and where it does less well, are in [docs/real-drummers.md](docs/real-drummers.md).
 
+## How the track works
+
+A track is a row of blocks. Each block plays one of your loops for a number of bars, in one of four variations: full, light (without snare and clap), bare (only the kick) or lift (with an open hi-hat). A block can end with a fill, a run on snare and tom. Fills come from a fixed list, there is nothing random in it, and they are played with your own habit too. In the MIDI file every hit keeps its own timing and loudness.
+
 ## How learning a beat works
 
 You start with one drum, at a slow speed, and the computer plays the rest. Two good rounds in a row finish a step, and then the next drum is added. After that you play the whole beat faster. A hit counts as right within 45 milliseconds.
@@ -40,8 +46,6 @@ Every device plays its sound a little late, and the page can't see exactly how m
 
 ## Not there yet
 
-- Turning a loop into a full track, with parts and fills
-- Saving as an audio or MIDI file
 - An app, and support for real drum pads
 
 It has been tested in Chrome and Edge on Windows, and not yet in Firefox, Safari or on a real tablet. See [docs/checks.md](docs/checks.md).
@@ -54,7 +58,7 @@ bun run check    # types
 bun run build    # writes the site to dist/
 ```
 
-The timing code is in `src/groove`. It uses nothing from the browser, so it can be reused elsewhere. The [design](docs/superpowers/specs/2026-12-23-tap-a-beat-design.md) explains the choices.
+The timing code is in `src/groove`, and the code that turns loops into a track in `src/arrange`. Neither uses anything from the browser, so they can be reused elsewhere. The [design](docs/superpowers/specs/2026-12-23-tap-a-beat-design.md) explains the choices.
 
 ## Credit
 
