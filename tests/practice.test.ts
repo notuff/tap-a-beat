@@ -2,10 +2,12 @@ import { beforeEach, describe, expect, test } from 'bun:test';
 import type { LoopState } from '../src/audio/player.ts';
 import type { RoundResult, Target } from '../src/groove/judge.ts';
 import { barsIn, type Beat, BEATS, hitsOf, placesInRound, type Speed, speedBpm, speedsOf } from '../src/practice/beats.ts';
+import { ownLoops } from '../src/practice/own.ts';
 import { createPractice, type Practice } from '../src/practice/practice.ts';
 import { describeBeat, laneNote, laneText, nameList, placesText, progressText, tip } from '../src/practice/words.ts';
 import { loadProgress, saveProgress } from '../src/store/progress.ts';
-import type { DrumId } from '../src/types.ts';
+import type { DrumId, Project } from '../src/types.ts';
+import { loopWith, projectWith } from './loops.ts';
 import { MemoryStorage } from './memory-storage.ts';
 
 describe('the beats', () => {
@@ -113,13 +115,22 @@ describe('words', () => {
   });
 
   test('how far you are with a beat', () => {
-    const of = (...done: string[]) => progressText(BEATS[0], (beat, speed, step) => done.includes(`${beat}/${speed}/${step}`));
+    const of = (...done: string[]) => progressText([BEATS[0]], (beat, speed, step) => done.includes(`${beat}/${speed}/${step}`));
     expect(of()).toBe('');
     expect(of('first/slow/0')).toBe('1 of 3 steps done');
     expect(of('first/slow/0', 'first/medium/0', 'first/slow/1')).toBe('2 of 3 steps done');
     expect(of('first/slow/2')).toBe('Done at slow speed');
     expect(of('first/slow/2', 'first/medium/2')).toBe('Done at medium speed');
     expect(of('first/full/2')).toBe('Done at full speed');
+  });
+
+  test('how far you are with all pieces of a loop', () => {
+    const of = (...done: string[]) => progressText([BEATS[0], BEATS[1]], (beat, speed, step) => done.includes(`${beat}/${speed}/${step}`));
+    const [a, b] = [BEATS[0].id, BEATS[1].id];
+    expect(of()).toBe('');
+    expect(of(`${a}/full/2`)).toBe('1 of 6 steps done');
+    expect(of(`${a}/full/2`, `${b}/slow/2`)).toBe('2 of 6 steps done');
+    expect(of(`${a}/slow/2`, `${b}/slow/2`)).toBe('Done at slow speed');
   });
 
   test('the tip is about the biggest problem', () => {
@@ -159,13 +170,15 @@ describe('practising', () => {
   let storage: MemoryStorage;
   let quiet: boolean;
   let practice: Practice;
-  const open = () => createPractice({ ctx, player, storage, quiet: () => quiet });
+  let project: Project;
+  const open = () => createPractice({ ctx, player, storage, quiet: () => quiet, own: () => ownLoops(project) });
 
   beforeEach(() => {
     ctx = { currentTime: 1, state: 'running', resume: async () => { ctx.state = 'running'; } };
     player = new FakePlayer();
     storage = new MemoryStorage();
     quiet = false;
+    project = projectWith(loopWith('A', 4, {}));
     practice = open();
   });
 
@@ -302,6 +315,111 @@ describe('practising', () => {
     expect(at()).toMatchObject({ beat: BEATS[2], step: 1, speed: 'slow', mode: 'idle' });
     expect(at().isDone(BEATS[2].id, 'slow', 0)).toBe(true);
     expect(at().isDone(BEATS[2].id, 'slow', 1)).toBe(false);
+  });
+
+  describe('your own loops', () => {
+    const kickAndSnare = loopWith('A', 2, { kick: [0, 8], snare: [4, 12] }, { snare: 0.03 });
+    /** Bars 1-2 have a snare, bars 3-4 only kicks. */
+    const twoPieces = (): Project => {
+      const loop = loopWith('B', 4, { kick: [0, 4, 8, 12], snare: [4] });
+      const { taps, ...pass } = loop.passes[0];
+      return projectWith(kickAndSnare, { ...loop, passes: [{ ...pass, taps: taps.filter(t => t.drum === 'kick' || t.t < 5) }] });
+    };
+    const openWith = (p: Project) => { project = p; practice = open(); };
+
+    test('are there when the beat has any', () => {
+      expect(at().own).toEqual([]);
+      openWith(twoPieces());
+      expect(at().own.map(o => [o.name, o.pieces.length])).toEqual([['Loop A', 1], ['Loop B', 2]]);
+      expect(at().beat).toBe(BEATS[0]);
+    });
+
+    test('the computer plays them the way you did, and playing along with it is right', async () => {
+      openWith(projectWith(kickAndSnare));
+      practice.open('A');
+      await practice.listen();
+      expect(at().status).toBe('This is how it goes: Loop A.');
+      const snares = () => player.playing!.get().hits.filter(h => h.drum === 'snare');
+      const { late, vel } = at().beat.played!.get('snare/4')!;
+      expect(late).toBeGreaterThan(0.015);
+      expect(snares()[0]).toMatchObject({ slot: 4, offset: late, vel });
+      practice.choose({ step: 1 });
+      await practice.start();
+      rounds(1, h => 0.03 + (h.late ?? 0));
+      expect(at().result).toMatchObject({ mistakes: 0, good: true });
+      for (const hit of at().result!.hits) expect(Math.abs(hit.off)).toBeLessThan(0.002);
+    });
+
+    test('go through steps and speeds, then to the next piece, and then stop', async () => {
+      openWith(twoPieces());
+      practice.open('B');
+      const finish = async () => {
+        await practice.start();
+        rounds(2);
+        expect(at().stepDone).toBe(true);
+      };
+      expect(at()).toMatchObject({ beat: { name: 'Loop B, bars 1-2' }, speed: 'slow', step: 0 });
+      practice.choose({ speed: 'full', step: 1 });
+      await finish();
+      expect(at().nextUp).toBe('Next: bars 3-4');
+      await practice.next();
+      expect(at()).toMatchObject({ beat: { name: 'Loop B, bars 3-4' }, speed: 'slow', step: 0, mode: 'idle', status: 'Press Listen to hear it first.' });
+      practice.choose({ speed: 'full' });
+      await finish();
+      expect(at()).toMatchObject({ nextUp: null, status: 'Well done! That was the last part of your loop, at full speed.' });
+      practice.open('A');
+      practice.choose({ speed: 'full', step: 1 });
+      await finish();
+      expect(at()).toMatchObject({ nextUp: null, status: 'Well done! You can play your loop at full speed.' });
+    });
+
+    test('open keeps your place, unless you ask for another loop', () => {
+      openWith(twoPieces());
+      practice.open('B');
+      practice.choose({ beat: at().own[1].pieces[1].beat.id });
+      practice.choose({ speed: 'medium' });
+      practice.open('B');
+      practice.open();
+      expect(at()).toMatchObject({ beat: { name: 'Loop B, bars 3-4' }, speed: 'medium' });
+      practice.open('A');
+      expect(at()).toMatchObject({ beat: { name: 'Loop A' }, speed: 'slow', step: 0 });
+    });
+
+    test('a loop that sounds different now is heard that way, at the same place', () => {
+      openWith(projectWith(kickAndSnare));
+      practice.open('A');
+      practice.choose({ step: 1 });
+      project = { ...project, naturalVolume: false, loops: [{ ...kickAndSnare, edits: [{ kind: 'vel', hit: 'pass-A:1', vel: 0.2 }] }] };
+      practice.open();
+      expect(at()).toMatchObject({ step: 1, beat: { name: 'Loop A' } });
+      expect(at().beat.played!.get('snare/4')!.vel).toBe(0.2);
+    });
+
+    test('a loop that was changed starts again, and one that is gone makes way for the first beat', () => {
+      openWith(projectWith(kickAndSnare));
+      practice.open('A');
+      practice.choose({ step: 1 });
+      project = projectWith(loopWith('A', 2, { kick: [0, 8], snare: [4, 12], hat: [0, 4] }));
+      practice.open();
+      expect(at()).toMatchObject({ step: 0, speed: 'slow', beat: { name: 'Loop A', steps: ['kick', 'snare', 'hat'] } });
+      project = projectWith(loopWith('A', 2, {}));
+      practice.open();
+      expect(at()).toMatchObject({ step: 0, own: [], beat: BEATS[0] });
+    });
+
+    test('the page opens in the loop where you were', () => {
+      openWith(projectWith(kickAndSnare));
+      practice.open('A');
+      practice.choose({ step: 1 });
+      practice = open();
+      expect(at()).toMatchObject({ step: 1, beat: { name: 'Loop A' } });
+    });
+
+    test('at the slowest tempo there is only full speed', () => {
+      openWith({ ...projectWith(kickAndSnare), bpm: 50 });
+      practice.open('A');
+      expect(at()).toMatchObject({ speed: 'full', bpm: 50 });
+    });
   });
 
   test('works without storage', async () => {

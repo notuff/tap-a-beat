@@ -168,7 +168,7 @@ dialog::backdrop { background: rgb(20 6 3 / 0.55); }
 .own > span { color: inherit; font-weight: 700; }
 .cell { position: relative; display: grid; place-items: center; height: 24px; border-radius: 2px; background: color-mix(in srgb, var(--line) 38%, transparent); }
 .cell.even { background: color-mix(in srgb, var(--line) 80%, transparent); }
-.at { grid-row: 1 / 6; margin: 0 -1px; border-radius: 4px; background: var(--here); }
+.at { margin: 0 -1px; border-radius: 4px; background: var(--here); }
 .at[hidden] { display: none; }
 
 /* How a hit went: every kind has its own shape */
@@ -190,6 +190,9 @@ dialog::backdrop { background: rgb(20 6 3 / 0.55); }
 .lanes dt { font-weight: 700; }
 .lanes dd { color: var(--soft); }
 
+.choices h3 { margin-top: 20px; }
+.choices .beats + h2 { margin-top: 34px; }
+.choices h3 + .beats { margin-top: 10px; }
 .beats { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin: 14px 0 0; padding: 0; list-style: none; }
 .beats button {
   display: grid;

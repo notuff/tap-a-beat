@@ -1,10 +1,13 @@
 import './dom.ts';
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { render } from 'preact';
+import { BEATS } from '../src/practice/beats.ts';
+import { ownLoops } from '../src/practice/own.ts';
 import { createPractice, type Practice } from '../src/practice/practice.ts';
 import type { DrumId } from '../src/types.ts';
 import { App } from '../src/ui/App.tsx';
 import { createSession, type Session } from '../src/ui/session.ts';
+import { loopWith } from './loops.ts';
 
 let session: Session;
 let practice: Practice;
@@ -25,7 +28,7 @@ beforeEach(async () => {
   stops = 0;
   const player = { hit(drum: DrumId) { heard.push(drum); }, click() {}, loop() {}, stop() { stops++; }, placeAt: () => null };
   session = createSession({ ctx, player, now: () => 2 });
-  practice = createPractice({ ctx, player, quiet: () => session.state().settings.quietPads });
+  practice = createPractice({ ctx, player, quiet: () => session.state().settings.quietPads, own: () => ownLoops(session.state().project) });
   render(<App session={session} practice={practice} drawWav={async () => new Uint8Array()} />, document.body);
   await wait();
 });
@@ -44,7 +47,7 @@ test('two parts in one page, and the page remembers which one', async () => {
   expect(stops).toBeGreaterThan(0);
   expect(button('Learn a beat').getAttribute('aria-pressed')).toBe('true');
   expect(document.querySelectorAll('.loop')).toHaveLength(0);
-  expect(document.querySelectorAll('.beats button')).toHaveLength(8);
+  expect(document.querySelectorAll('.beats button')).toHaveLength(BEATS.length);
   expect(!button('Projects')).toBe(true);
   expect(!button('Settings')).toBe(false);
   expect(session.state().settings.part).toBe('learn');
@@ -82,6 +85,28 @@ test('undo does nothing to the loop you do not see', async () => {
   await click('Make a beat');
   await press('KeyZ', { key: 'z', ctrlKey: true });
   expect(session.state().project.bpm).not.toBe(123);
+});
+
+test('a loop you made can be practised, and is up to date when you come back', async () => {
+  expect(!button('Practise this loop')).toBe(true);
+  session.change(p => ({ ...p, loops: [loopWith('A', 2, { kick: [0, 8] }), loopWith('B', 2, { kick: [0], snare: [4] })] }));
+  session.showLoop('B');
+  await wait();
+  await click('Practise this loop');
+  expect(session.state().settings.part).toBe('learn');
+  expect(practice.state().beat.name).toBe('Loop B');
+  expect(document.activeElement).toBe(button('Start'));
+  await click('Make a beat');
+  session.change(p => ({ ...p, loops: [p.loops[0], loopWith('B', 2, { kick: [0], snare: [4], hat: [8] })] }));
+  await click('Learn a beat');
+  expect(practice.state()).toMatchObject({ beat: { name: 'Loop B', steps: ['kick', 'snare', 'hat'] }, step: 0 });
+});
+
+test('you cannot go practising while recording', async () => {
+  session.change(p => ({ ...p, loops: [loopWith('A', 2, { kick: [0, 8] })] }));
+  await wait();
+  await press('Enter');
+  expect((button('Practise this loop') as HTMLButtonElement).disabled).toBe(true);
 });
 
 test('leaving the page stops practising', async () => {

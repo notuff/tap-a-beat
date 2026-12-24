@@ -42,12 +42,13 @@ export function nameList(drums: DrumId[]): string {
   return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names.join('');
 }
 
-/** How far you are with a beat. Empty when you haven't finished anything yet. */
-export function progressText(beat: Beat, isDone: (beat: string, speed: Speed, step: number) => boolean): string {
-  const fastest = SPEEDS.findLast(speed => isDone(beat.id, speed, beat.steps.length - 1));
+/** How far you are with a beat, or with all pieces of a loop. Empty when you haven't finished anything yet. */
+export function progressText(beats: Beat[], isDone: (beat: string, speed: Speed, step: number) => boolean): string {
+  const fastest = SPEEDS.findLast(speed => beats.every(beat => isDone(beat.id, speed, beat.steps.length - 1)));
   if (fastest) return `Done at ${fastest} speed`;
-  const steps = beat.steps.filter((_, step) => SPEEDS.some(speed => isDone(beat.id, speed, step))).length;
-  return steps ? `${steps} of ${beat.steps.length} steps done` : '';
+  const steps = beats.flatMap(beat => beat.steps.map((_, step) => SPEEDS.some(speed => isDone(beat.id, speed, step))));
+  const finished = steps.filter(Boolean).length;
+  return finished ? `${finished} of ${steps.length} steps done` : '';
 }
 
 /** A steady delay smaller than this is normal: every device has some. */

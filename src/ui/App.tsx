@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useReducer, useState } from 'preact/hooks';
+import { useCallback, useEffect, useReducer, useRef, useState } from 'preact/hooks';
 import { attachKeys, keyBelongsTo, type OnTap } from '../input/keys.ts';
 import type { Practice } from '../practice/practice.ts';
+import type { LoopId } from '../types.ts';
 import type { DrawWav } from './ExportMenu.tsx';
 import { Learn, mainAction } from './Learn.tsx';
 import { LoopGrid } from './LoopGrid.tsx';
@@ -93,11 +94,18 @@ export function App({ session, practice, drawWav }: { session: Session; practice
   const learn = practice.state();
   const hasProgress = hasPass || learn.stepDone;
 
-  const switchTo = (part: 'make' | 'learn') => {
+  const focusStart = useRef(false);
+  const switchTo = (part: 'make' | 'learn', loop?: LoopId, byKeyboard = false) => {
     // Both parts share one player, so whatever plays has to stop first.
     if (learning) practice.stop();
     else session.stop();
+    if (part === 'learn') practice.open(loop);
+    focusStart.current = byKeyboard;
     session.setSettings({ part });
+  };
+  const practise = (loop: LoopId, byKeyboard: boolean) => {
+    switchTo('learn', loop, byKeyboard);
+    scrollTo(0, 0); // the button was further down, and the pads are at the top
   };
 
   // Ask the browser not to clear our storage, but only once there is something to keep.
@@ -142,7 +150,7 @@ export function App({ session, practice, drawWav }: { session: Session; practice
         )}
       </header>
       {learning ? (
-        <Learn practice={practice} state={learn} settings={state.settings} onTap={onTap} />
+        <Learn practice={practice} state={learn} settings={state.settings} onTap={onTap} focusStart={focusStart.current} />
       ) : (
         <main>
           <section class="band" aria-label="Tap">
@@ -156,7 +164,7 @@ export function App({ session, practice, drawWav }: { session: Session; practice
             </div>
           </section>
           <section class="band paper" aria-label="Your loops">
-            <div class="in"><LoopGrid session={session} state={state} /></div>
+            <div class="in"><LoopGrid session={session} state={state} onPractise={practise} /></div>
           </section>
           <section class="band" aria-label="Your track">
             <div class="in"><TrackView session={session} state={state} drawWav={drawWav} /></div>

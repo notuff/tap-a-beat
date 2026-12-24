@@ -3,12 +3,15 @@ import type { LoopState, Player } from '../audio/player.ts';
 import { judgeRound, type RoundResult } from '../groove/judge.ts';
 import { naturalVel, PLAIN_VEL } from '../groove/resolve.ts';
 import { doneKey, loadProgress, type Place, saveProgress } from '../store/progress.ts';
-import type { DrumId, Tap } from '../types.ts';
-import { BARS, type Beat, BEATS, hitsOf, placesInRound, type Speed, SPEEDS, speedBpm } from './beats.ts';
+import type { DrumId, LoopId, Tap } from '../types.ts';
+import { BARS, type Beat, BEATS, hitsOf, placesInRound, type Speed, speedBpm, speedsOf } from './beats.ts';
+import type { OwnLoop } from './own.ts';
 import { IN_TEXT } from './words.ts';
 
 export interface PracticeState {
+  /** A ready-made beat, or a piece of one of your own loops. */
   beat: Beat;
+  own: OwnLoop[];
   speed: Speed;
   bpm: number;
   /** Counted from 0. In step n you play the first n + 1 drums of the beat. */
@@ -22,7 +25,7 @@ export interface PracticeState {
   streak: number;
   /** True right after the step was finished. */
   stepDone: boolean;
-  /** What comes after this step, as text for a button. Null after the very last one. */
+  /** What comes after this step, as text for a button. Null after the very last one, and after the last piece of a loop. */
   nextUp: string | null;
   click: boolean;
   isDone(beat: string, speed: Speed, step: number): boolean;
@@ -39,6 +42,8 @@ export interface Practice {
   /** Goes on to the next step, speed or beat. A new beat waits for you to start. */
   next(): Promise<void>;
   choose(to: { beat?: string; speed?: Speed; step?: number }): void;
+  /** Reads your own loops again, because they may have changed. With `loop` it goes to that one. */
+  open(loop?: LoopId): void;
   setClick(on: boolean): void;
   tap(drum: DrumId, vel: number | undefined, perfMs: number): void;
   pageHidden(): void;
@@ -62,16 +67,25 @@ export function createPractice(o: {
   storage?: Storage;
   /** True when the user doesn't want to hear their own hits. */
   quiet(): boolean;
+  /** The loops of the beat that is open. */
+  own?(): OwnLoop[];
 }): Practice {
   const { ctx, player, storage } = o;
   const saved = loadProgress(storage);
   const done = new Set(saved.done);
 
-  const beatOf = (id: string | undefined) => BEATS.find(beat => beat.id === id);
+  let own = o.own?.() ?? [];
+  const beatOf = (id: string | undefined): Beat | undefined =>
+    BEATS.find(beat => beat.id === id) ?? own.flatMap(({ pieces }) => pieces).find(piece => piece.beat.id === id)?.beat;
+  /** The own loop this beat is a piece of. */
+  const loopOf = (id: string) => own.find(({ pieces }) => pieces.some(piece => piece.beat.id === id));
+
   let beat = beatOf(saved.at?.beat) ?? BEATS[0];
-  let speed: Speed = 'slow';
+  let [speed] = speedsOf(beat);
   let step = 0;
-  if (saved.at && beat.id === saved.at.beat && beat.steps[saved.at.step]) ({ speed, step } = saved.at);
+  if (saved.at && beat.id === saved.at.beat && beat.steps[saved.at.step] && speedsOf(beat).includes(saved.at.speed)) {
+    ({ speed, step } = saved.at);
+  }
 
   let mode: PracticeState['mode'] = 'idle';
   let status = '';
@@ -93,22 +107,39 @@ export function createPractice(o: {
     for (const listener of [...listeners]) listener();
   };
 
-  /** What follows this step: another step, the whole beat faster, or another beat. */
+  const startOf = (b: Beat): Place => ({ beat: b.id, speed: speedsOf(b)[0], step: 0 });
+
+  /** What follows this step: another step, the whole beat faster, or another beat or piece. */
   const following = (): { to: Place; label: string } | null => {
     if (step + 1 < beat.steps.length) {
       return { to: { beat: beat.id, speed, step: step + 1 }, label: `Next: add the ${IN_TEXT[beat.steps[step + 1]]}` };
     }
-    const faster = SPEEDS[SPEEDS.indexOf(speed) + 1];
+    const speeds = speedsOf(beat);
+    const faster = speeds[speeds.indexOf(speed) + 1];
     if (faster) return { to: { beat: beat.id, speed: faster, step }, label: faster === 'full' ? 'Next: full speed' : 'Next: a bit faster' };
-    const other = BEATS[BEATS.indexOf(beat) + 1];
-    return other ? { to: { beat: other.id, speed: 'slow', step: 0 }, label: `Next beat: ${other.name}` } : null;
+    const pieces = loopOf(beat.id)?.pieces;
+    if (pieces) {
+      const piece = pieces[pieces.findIndex(p => p.beat.id === beat.id) + 1];
+      return piece ? { to: startOf(piece.beat), label: `Next: ${piece.label.toLowerCase()}` } : null;
+    }
+    const other = BEATS[BEATS.findIndex(b => b.id === beat.id) + 1];
+    return other ? { to: startOf(other), label: `Next beat: ${other.name}` } : null;
+  };
+
+  const doneText = (): string => {
+    if (following()) return 'Well done! You can play this step.';
+    const loop = loopOf(beat.id);
+    if (!loop) return 'Well done! That was the last beat, at full speed.';
+    return loop.pieces.length > 1
+      ? 'Well done! That was the last part of your loop, at full speed.'
+      : 'Well done! You can play your loop at full speed.';
   };
 
   const yours = () => beat.steps.slice(0, step + 1);
 
   const state = (): PracticeState => {
     snapshot ??= {
-      beat, speed, step, mode, status, result, streak, stepDone, click,
+      beat, own, speed, step, mode, status, result, streak, stepDone, click,
       bpm: speedBpm(beat, speed),
       yours: yours(),
       nextUp: following()?.label ?? null,
@@ -121,7 +152,10 @@ export function createPractice(o: {
 
   const loopState = (): LoopState => {
     const drums = mode === 'listening' ? beat.steps : beat.steps.slice(step + 1);
-    const hits = hitsOf(beat, drums).map(({ drum, slot }) => ({ id: `${drum}/${slot}`, drum, slot, offset: 0, vel: naturalVel(slot, beat.perBeat) }));
+    const hits = hitsOf(beat, drums).map(({ drum, slot, late }) => {
+      const id = `${drum}/${slot}`;
+      return { id, drum, slot, offset: late ?? 0, vel: beat.played?.get(id)?.vel ?? naturalVel(slot, beat.perBeat) };
+    });
     const length = placeLength();
     return { hits, step: length, length: placesInRound(beat) * length, ...(mode === 'playing' && click && { clickBeats: BARS * 4 }) };
   };
@@ -171,7 +205,7 @@ export function createPractice(o: {
     stepDone = true;
     done.add(doneKey(beat.id, speed, step));
     store();
-    status = following() ? 'Well done! You can play this step.' : 'Well done! That was the last beat, at full speed.';
+    status = doneText();
   };
 
   const tick = () => {
@@ -217,7 +251,7 @@ export function createPractice(o: {
     async listen() {
       if (!(await wakeUp())) return;
       mode = 'listening';
-      status = `This is the whole beat: ${beat.name}.`;
+      status = `This is how it goes: ${beat.name}.`;
       player.loop(loopState, ctx.currentTime + LISTEN_LEAD_IN);
       notify();
     },
@@ -239,8 +273,23 @@ export function createPractice(o: {
     },
 
     choose(to) {
+      const other = to.beat === beat.id ? undefined : beatOf(to.beat);
       // A new beat starts at the beginning.
-      go(to.beat && to.beat !== beat.id ? { speed: 'slow', step: 0, ...to, beat: to.beat } : { speed, step, ...to, beat: beat.id });
+      go({ ...(other ? startOf(other) : { speed, step }), ...to, beat: (other ?? beat).id });
+      notify();
+    },
+
+    open(loop) {
+      halt();
+      const was = loopOf(beat.id)?.loop;
+      own = o.own?.() ?? [];
+      const same = beatOf(beat.id);
+      if (same && (!loop || loopOf(same.id)?.loop === loop)) {
+        beat = same; // the same hits, but they may sound different now
+        status = '';
+      } else {
+        go(startOf(own.find(l => l.loop === (loop ?? was))?.pieces[0].beat ?? BEATS[0]));
+      }
       notify();
     },
 

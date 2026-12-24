@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { totalSlots } from '../groove/pass.ts';
 import { addEdit } from '../store/project.ts';
-import type { DrumId, Edit, PlayHit } from '../types.ts';
+import type { DrumId, Edit, LoopId, PlayHit } from '../types.ts';
 import { DRUM_NAMES, LANE_ORDER } from './drums.ts';
 import { addHit, changeLoudness, gridAction, moveHit, type Place, placeName } from './gridKeys.ts';
 import { LoopTabs } from './LoopTabs.tsx';
@@ -28,7 +28,9 @@ function useNowPlaying(session: Session, active: boolean, total: number) {
   return marker;
 }
 
-export function LoopGrid({ session, state }: { session: Session; state: SessionState }) {
+export function LoopGrid({ session, state, onPractise }: {
+  session: Session; state: SessionState; onPractise: (loop: LoopId, byKeyboard: boolean) => void;
+}) {
   const { project, loop, hits, mode } = state;
   const { perBeat } = project;
   const total = totalSlots(loop.bars, perBeat);
@@ -89,6 +91,11 @@ export function LoopGrid({ session, state }: { session: Session; state: SessionS
       <div class="heading">
         <h2>Loop {loop.id}</h2>
         <LoopTabs session={session} state={state} />
+        {hits.length > 0 && (
+          <button type="button" class="plain" disabled={mode === 'recording'} onClick={e => onPractise(loop.id, e.detail === 0)}>
+            Practise this loop
+          </button>
+        )}
       </div>
       <div class="scroller">
         <div

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'preact/hooks';
-import { BARS, type Beat, hitsOf } from '../practice/beats.ts';
+import { BARS, barsIn, type Beat, hitsOf } from '../practice/beats.ts';
 import type { PracticeState } from '../practice/practice.ts';
 import { describeBeat } from '../practice/words.ts';
 import type { DrumId } from '../types.ts';
@@ -60,7 +60,7 @@ export function PatternView({ state, placeNow }: { state: PracticeState; placeNo
       <div class="bars" role="img" aria-label={describeBeat(beat)} ref={root} style={{ '--places': perBar }}>
         {Array.from({ length: BARS }, (_, bar) => (
           <div class="bar" key={bar}>
-            <div class="at" hidden />
+            <div class="at" hidden style={{ gridRow: `1 / ${beat.steps.length + 2}` }} />
             <div class="count">
               {[1, 2, 3, 4].map(n => <b key={n} style={{ gridColumn: `span ${beat.perBeat}` }}>{n}</b>)}
             </div>
@@ -86,10 +86,10 @@ export function PatternView({ state, placeNow }: { state: PracticeState; placeNo
   );
 }
 
-/** One bar of a beat, small. Only for the eye. */
+/** The bars of a beat, small. Only for the eye. */
 export function MiniPattern({ beat }: { beat: Beat }) {
   return (
-    <span class="mini" aria-hidden="true" style={{ '--places': 4 * beat.perBeat }}>
+    <span class="mini" aria-hidden="true" style={{ '--places': barsIn(beat) * 4 * beat.perBeat }}>
       {beat.steps.flatMap(drum => [...beat.lanes[drum]!].map((c, i) => <i key={`${drum}/${i}`} class={c === 'x' ? 'on' : undefined} />))}
     </span>
   );
