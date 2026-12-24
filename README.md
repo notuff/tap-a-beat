@@ -15,14 +15,9 @@ There is no account and nothing leaves your device.
 
 ## Try it
 
-It isn't online yet. To run it yourself you need [Bun](https://bun.sh) 1.4 or newer:
+**[notuff.github.io/tap-a-beat](https://notuff.github.io/tap-a-beat/)** (nothing to install)
 
-```sh
-bun install
-bun run dev
-```
-
-Open the address it shows, press Enter, wait for four clicks and tap along. Space is the kick, F the snare and J the hi-hat. You can change the keys under Settings.
+Press Enter, wait for four clicks and tap along. Space is the kick, F the snare and J the hi-hat. You can change the keys under Settings.
 
 Never drummed before? Press "Learn a beat" at the top and start with First beat.
 
@@ -52,11 +47,17 @@ It has been tested in Chrome and Edge on Windows, and not yet in Firefox, Safari
 
 ## Working on it
 
+You need [Bun](https://bun.sh) 1.4 or newer.
+
 ```sh
+bun install      # once
+bun run dev      # starts the page on your own computer
 bun test         # all tests
 bun run check    # types
 bun run build    # writes the site to dist/
 ```
+
+Every push to `main` is tested and then published.
 
 The timing code is in `src/groove`, and the code that turns loops into a track in `src/arrange`. Neither uses anything from the browser, so they can be reused elsewhere. The [design](docs/superpowers/specs/2026-12-23-tap-a-beat-design.md) explains the choices.
 
