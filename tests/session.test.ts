@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, test } from 'bun:test';
 import type { LoopState } from '../src/audio/player.ts';
-import { addEdit } from '../src/store/project.ts';
+import { buildBlocks } from '../src/arrange/build.ts';
+import { addEdit, newId } from '../src/store/project.ts';
 import { listProjects, loadProject, loadSettings, toFile } from '../src/store/storage.ts';
+import { addBlock, removeBlock } from '../src/store/track.ts';
 import { createSession, type Session } from '../src/ui/session.ts';
 import type { DrumId } from '../src/types.ts';
 import { MemoryStorage } from './memory-storage.ts';
@@ -13,10 +15,10 @@ const STEP = BEAT / 4;
 class FakePlayer {
   hits: [DrumId, number][] = [];
   clicks: number[] = [];
-  playing: { get: () => LoopState; start: number } | null = null;
+  playing: { get: () => LoopState; start: number; onEnd?: () => void } | null = null;
   hit(drum: DrumId, vel: number) { this.hits.push([drum, vel]); }
   click(at: number) { this.clicks.push(at); }
-  loop(get: () => LoopState, start: number) { this.playing = { get, start }; }
+  loop(get: () => LoopState, start: number, onEnd?: () => void) { this.playing = { get, start, onEnd }; }
   stop() { this.playing = null; this.clicks = []; }
   placeAt() { return null; }
 }
@@ -477,4 +479,151 @@ test('tells the screen about every change, until it stops listening', async () =
   session.change(p => ({ ...p, bpm: 110 }));
   expect(calls).toBe(0);
   expect(session.state()).not.toBe(before);
+});
+
+describe('several loops', () => {
+  const shown = () => session.state().loop.id;
+
+  test('recording goes into the loop on screen', async () => {
+    session.addLoop();
+    expect(shown()).toBe('B');
+    expect(session.state().loop.bars).toBe(4);
+    await record([KICKS, SNARES]);
+    expect(session.state().project.loops.map(l => l.passes.length)).toEqual([0, 1]);
+  });
+
+  test('undoing a new loop shows the first one again, and redo brings it back', () => {
+    session.addLoop();
+    session.undo();
+    expect(shown()).toBe('A');
+    session.redo();
+    expect(shown()).toBe('B');
+  });
+
+  test('which loop is on screen is not something to undo', async () => {
+    session.addLoop();
+    session.showLoop('A');
+    expect(shown()).toBe('A');
+    session.undo();
+    expect(session.state().project.loops).toHaveLength(1);
+  });
+
+  test('showing another loop while one plays starts that one, or stops when it is empty', async () => {
+    await record([KICKS, SNARES]);
+    session.addLoop();
+    expect(session.state().mode).toBe('idle');
+    await record([KICKS]);
+    ctx.currentTime += 1;
+    session.showLoop('A');
+    expect(session.state().mode).toBe('playing');
+    expect(player.playing!.start).toBeCloseTo(ctx.currentTime + 0.15, 6);
+    expect(player.playing!.get().hits).toHaveLength(16);
+    session.addLoop();
+    session.showLoop('C');
+    expect(session.state().mode).toBe('idle');
+    expect(player.playing).toBeNull();
+  });
+
+  test('when the loop that plays disappears, the first one takes over from its beginning', async () => {
+    await record([KICKS, SNARES]);
+    session.addLoop();
+    await record([KICKS]);
+    ctx.currentTime += 3;
+    session.removeLoop('B');
+    expect([shown(), session.state().mode]).toEqual(['A', 'playing']);
+    expect(player.playing!.start).toBeCloseTo(ctx.currentTime + 0.15, 6);
+  });
+
+  test('nothing about the loops changes while recording', async () => {
+    session.addLoop();
+    await session.record();
+    session.showLoop('A');
+    session.addLoop();
+    session.removeLoop('A');
+    expect(shown()).toBe('B');
+    expect(session.state().project.loops).toHaveLength(2);
+    expect(session.state().mode).toBe('recording');
+  });
+
+  test('another project starts with its first loop', () => {
+    session.addLoop();
+    session.newProject();
+    expect(shown()).toBe('A');
+  });
+});
+
+describe('the track', () => {
+  const build = () => session.change(p => ({ ...p, track: buildBlocks(p, newId) }));
+
+  test('plays from the start and is over at the end', async () => {
+    await record([KICKS, SNARES]);
+    build();
+    await session.playTrack();
+    expect(session.state().mode).toBe('track');
+    expect(player.playing!.start).toBeCloseTo(ctx.currentTime + 0.15, 6);
+    expect(player.playing!.get().hits).toEqual(session.track().hits);
+    player.playing!.onEnd!();
+    expect(session.state().mode).toBe('idle');
+  });
+
+  test('plays from a block, without what comes before and without clicks', async () => {
+    session.setSettings({ clickInPlayback: true });
+    await record([KICKS, SNARES]);
+    build();
+    await session.playTrack(session.state().project.track[1].id); // starts at bar 4 of 34
+    const { get, start } = player.playing!;
+    expect(start + 4 * 4 * BEAT).toBeCloseTo(ctx.currentTime + 0.15, 6);
+    expect(get().length).toBeCloseTo(34 * 4 * BEAT, 6);
+    expect(Math.min(...get().hits.map(h => h.slot))).toBe(64);
+    expect(get().clickBeats).toBeUndefined();
+  });
+
+  test('without a track it says what to do, also when the blocks are empty', async () => {
+    await session.playTrack();
+    expect(session.state()).toMatchObject({ mode: 'idle', status: 'Nothing in the track yet. Press Build it for me, or add a block.' });
+    session.change(p => addBlock(p, 'A'));
+    await session.playTrack();
+    expect(session.state()).toMatchObject({ mode: 'idle', status: 'The blocks in your track are still empty. Record a loop first.' });
+  });
+
+  test('changes are heard at once, and an empty track stops', async () => {
+    await record([KICKS]);
+    session.change(p => addBlock(p, 'A'));
+    await session.playTrack();
+    session.change(p => addBlock(p, 'A'));
+    expect(player.playing!.get().length).toBeCloseTo(8 * 4 * BEAT, 6);
+    for (const { id } of session.state().project.track) session.change(p => removeBlock(p, id));
+    expect(session.state().mode).toBe('idle');
+    expect(player.playing).toBeNull();
+  });
+
+  test('plays on when another loop is shown', async () => {
+    await record([KICKS]);
+    build();
+    await session.playTrack();
+    const { playing } = player;
+    session.addLoop();
+    session.showLoop('A');
+    expect(session.state().mode).toBe('track');
+    expect(player.playing).toBe(playing);
+  });
+
+  test('is worked out once, until the beat or the comparing changes', async () => {
+    await record([KICKS, SNARES]);
+    build();
+    const track = session.track();
+    session.setSettings({ quietPads: true });
+    expect(session.track()).toBe(track);
+    session.setExact(true);
+    expect(session.track()).not.toBe(track);
+    expect(session.track().hits.every(h => h.offset === 0)).toBe(true);
+  });
+
+  test('does not start while recording', async () => {
+    await record([KICKS]);
+    build();
+    await session.record();
+    await session.playTrack();
+    expect(session.state().mode).toBe('recording');
+  });
 });

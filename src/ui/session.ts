@@ -1,3 +1,4 @@
+import { type Track, trackOf } from '../arrange/track.ts';
 import { type ClockSource, ensureRunning, heardAt, soundDelayMs } from '../audio/clock.ts';
 import type { LoopState, Player } from '../audio/player.ts';
 import { addReference, makePass } from '../groove/pass.ts';
@@ -8,7 +9,8 @@ import { newId, newProject } from '../store/project.ts';
 import {
   deleteProject, fromFile, listProjects, loadProject, loadSettings, saveProject, saveSettings, type Settings,
 } from '../store/storage.ts';
-import type { DrumId, Loop, PlayHit, Project, Tap } from '../types.ts';
+import { addLoop, removeLoop } from '../store/track.ts';
+import type { DrumId, Loop, LoopId, PlayHit, Project, Tap } from '../types.ts';
 
 export interface SessionState {
   project: Project;
@@ -16,7 +18,8 @@ export interface SessionState {
   loop: Loop;
   /** What that loop plays right now. */
   hits: PlayHit[];
-  mode: 'idle' | 'playing' | 'recording';
+  /** 'playing' is the loop on screen, 'track' is the whole track. */
+  mode: 'idle' | 'playing' | 'track' | 'recording';
   status: string;
   exact: boolean;
   canUndo: boolean;
@@ -31,6 +34,10 @@ export interface Session {
   /** Starts a pass, or cancels the one that is running. */
   record(): Promise<void>;
   play(): Promise<void>;
+  /** All blocks, as one list of hits. */
+  track(): Track;
+  /** Plays the track once, from the block with this id or from the start. */
+  playTrack(from?: string): Promise<void>;
   stop(): void;
   tap(drum: DrumId, vel: number | undefined, perfMs: number): void;
   /** Turns the sound on, if the browser had it off. */
@@ -39,6 +46,10 @@ export interface Session {
   change(fn: (p: Project) => Project, name?: string): void;
   undo(): void;
   redo(): void;
+  showLoop(id: LoopId): void;
+  /** Adds an empty loop, as long as the one on screen, and shows it. */
+  addLoop(): void;
+  removeLoop(id: LoopId): void;
   setExact(exact: boolean): void;
   setSettings(patch: Partial<Settings>): void;
   newProject(): void;
@@ -51,7 +62,7 @@ export interface Session {
   pageHidden(): void;
   /** Milliseconds between a tap and its sound, as the browser reports it. Null while the sound is off. */
   soundDelay(): number | null;
-  /** Where in the loop you are hearing now, from 0 to 1. Null when nothing plays. */
+  /** Where you are now in the loop or the track that plays, from 0 to 1. Null when nothing plays. */
   placeNow(): number | null;
   /** Moves a recording along. A timer calls this while recording. */
   tick(): void;
@@ -59,7 +70,6 @@ export interface Session {
 
 const TICK_MS = 30;
 const PLAY_LEAD_IN = 0.15;
-const LOOP_ID: Loop['id'] = 'A';
 
 /** Joins the recorder, the player, undo and saving. Knows nothing about the screen. */
 export function createSession(o: {
@@ -89,6 +99,8 @@ export function createSession(o: {
   let lastSeen = stored ? stored.savedAt : null;
   let history = createHistory(opened);
 
+  /** The loop on screen. Not part of undo. */
+  let shown: LoopId = opened.loops[0].id;
   let mode: SessionState['mode'] = 'idle';
   let status = '';
   let exact = false;
@@ -101,11 +113,12 @@ export function createSession(o: {
 
   const listeners = new Set<() => void>();
   let snapshot: SessionState | null = null;
+  let worked: { from: Project; exact: boolean; track: Track } | null = null;
 
   const state = (): SessionState => {
     if (snapshot) return snapshot;
     const project = { ...history.get(), ...file };
-    const loop = project.loops.find(l => l.id === LOOP_ID) ?? project.loops[0];
+    const loop = project.loops.find(l => l.id === shown) ?? project.loops[0];
     const hits = resolveLoop(loop, { ...project, exact });
     const canChange = mode !== 'recording';
     snapshot = {
@@ -121,12 +134,27 @@ export function createSession(o: {
     for (const listener of [...listeners]) listener();
   };
 
+  /** Working out a long track takes a moment, so it is kept until the beat changes. */
+  const track = (): Track => {
+    const from = history.get();
+    if (worked?.from !== from || worked.exact !== exact) worked = { from, exact, track: trackOf(from, { exact }) };
+    return worked.track;
+  };
+
   const loopState = (): LoopState => {
     const { project, loop, hits } = state();
     const beat = 60 / project.bpm;
     const beats = loop.bars * 4;
     const withClick = mode === 'playing' && settings.clickInPlayback;
     return { hits, step: beat / project.perBeat, length: beats * beat, ...(withClick && { clickBeats: beats }) };
+  };
+
+  /** The track from some bar on: what comes before may not sound while it waits to start. */
+  const trackState = (firstBar: number): LoopState => {
+    const { bpm, perBeat } = history.get();
+    const { hits, bars } = track();
+    const first = firstBar * 4 * perBeat;
+    return { hits: first ? hits.filter(hit => hit.slot >= first) : hits, step: 60 / bpm / perBeat, length: (bars * 4 * 60) / bpm };
   };
 
   const storeSettings = (patch: Partial<Settings>) => {
@@ -159,6 +187,7 @@ export function createSession(o: {
     file = { id: project.id, name: project.name, savedAt: project.savedAt };
     lastSeen = seen;
     history = createHistory(project);
+    shown = project.loops[0].id;
     exact = false;
     saveFailed = false;
     status = '';
@@ -173,11 +202,27 @@ export function createSession(o: {
     player.loop(loopState, ctx.currentTime + PLAY_LEAD_IN);
   };
 
-  /** After undo or an edit there may be nothing left to play. */
-  const afterChange = () => {
+  /** Plays the loop on screen from its beginning. An empty one has nothing to play. */
+  const followLoop = () => {
+    halt();
+    snapshot = null;
+    if (state().hits.length) startPlaying();
+  };
+
+  /** After undo or an edit there may be nothing left to play, or another loop on screen. `before` is the one that was. */
+  const afterChange = (before = state().loop.id) => {
     save();
     snapshot = null;
-    if (mode === 'playing' && !state().hits.length) halt();
+    if (mode === 'track' && !track().hits.length) halt();
+    if (mode === 'playing' && (before !== state().loop.id || !state().hits.length)) followLoop();
+    notify();
+  };
+
+  const show = (id: LoopId) => {
+    const before = state().loop.id;
+    shown = id;
+    snapshot = null;
+    if (mode === 'playing' && state().loop.id !== before) followLoop();
     notify();
   };
 
@@ -280,6 +325,30 @@ export function createSession(o: {
       notify();
     },
 
+    track,
+
+    async playTrack(from) {
+      if (mode === 'recording') return;
+      if (!(await wakeUp())) return;
+      const { hits, bars, starts } = track();
+      if (hits.length) {
+        status = '';
+        mode = 'track';
+        const block = history.get().track.findIndex(b => b.id === from);
+        const firstBar = block < 0 ? 0 : starts[block];
+        const bar = 4 * (60 / history.get().bpm);
+        player.loop(() => trackState(firstBar), ctx.currentTime + PLAY_LEAD_IN - firstBar * bar, () => {
+          halt();
+          notify();
+        });
+      } else {
+        status = bars
+          ? 'The blocks in your track are still empty. Record a loop first.'
+          : 'Nothing in the track yet. Press Build it for me, or add a block.';
+      }
+      notify();
+    },
+
     stop() {
       if (mode === 'recording') return recorder.cancel('cancelled');
       halt();
@@ -298,23 +367,49 @@ export function createSession(o: {
     },
 
     change(fn, name) {
-      const { project } = state();
+      const { project, loop } = state();
       const next = fn(project);
       if (next === project || (mode === 'recording' && next.bpm !== project.bpm)) return;
       history.push(next, name);
-      afterChange();
+      afterChange(loop.id);
     },
 
     undo() {
-      if (!state().canUndo) return;
+      const { canUndo, loop } = state();
+      if (!canUndo) return;
       history.undo();
-      afterChange();
+      afterChange(loop.id);
     },
 
     redo() {
-      if (!state().canRedo) return;
+      const { canRedo, loop } = state();
+      if (!canRedo) return;
       history.redo();
-      afterChange();
+      afterChange(loop.id);
+    },
+
+    showLoop(id) {
+      if (mode !== 'recording') show(id);
+    },
+
+    addLoop() {
+      if (mode === 'recording') return;
+      const { project, loop } = state();
+      const next = addLoop(project, loop.bars);
+      const added = next.loops.find(l => !project.loops.includes(l));
+      if (!added) return;
+      history.push(next);
+      save();
+      show(added.id);
+    },
+
+    removeLoop(id) {
+      if (mode === 'recording') return;
+      const { project, loop } = state();
+      const next = removeLoop(project, id);
+      if (next === project) return;
+      history.push(next);
+      afterChange(loop.id);
     },
 
     setExact(value) {

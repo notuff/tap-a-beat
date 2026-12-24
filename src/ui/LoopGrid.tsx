@@ -34,7 +34,7 @@ export function LoopGrid({ session, state }: { session: Session; state: SessionS
   const [at, setAt] = useState<Place | null>(null);
   const moveFocus = useRef(false);
   const root = useRef<HTMLDivElement>(null);
-  const marker = useNowPlaying(session, mode !== 'idle', total);
+  const marker = useNowPlaying(session, mode === 'playing' || mode === 'recording', total);
 
   const hitAt = new Map<string, PlayHit>();
   for (const hit of hits) hitAt.set(keyOf(hit.drum, hit.slot), hit);
