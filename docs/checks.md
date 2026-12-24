@@ -79,15 +79,22 @@ In 40 more rounds with the same mistakes, the page was right every time but one.
 
 ## Your own loops and the eight new beats
 
-Checked on 2026-12-24 in the browser inside the Claude app only, with a script that pressed the keys. Not yet in Chrome and Edge with the built page, as the parts above were.
+| What | Chrome 159 | Edge 159 |
+|---|---|---|
+| Progress from before this change is still there | ok | ok |
+| Record 4 bars with a late snare and a different second half, and open it with Enter on "Practise this loop": two parts, with the Start button ready | ok | ok |
+| The computer plays the snare as late as it was tapped, and playing along with that is right | ok | ok |
+| After the last speed of bars 1-2 come bars 3-4, at the first step | ok | ok |
+| Five drums at full speed: without the only clap a round doesn't count, two good rounds after it do. At 360, 820 and 1280 px | ok | ok |
+| The pads stay in place, at the same widths | ok | ok |
+| Reload the page: the same part, with the finished steps | ok | ok |
+| Add a hit: that part starts again and the other keeps its progress. Undo brings it back | ok | ok |
+| "Practise this loop" with simulated touch at 360 px | ok | ok |
+| Each of the eight new beats sounds as it is written down, and can be played whole at full speed with every hit right | ok | ok |
+| No sideways scrolling at 320, 360, 740, 768 and 1024 px | ok | ok |
+| No errors, and no requests to other sites | ok | ok |
 
-| What | Result |
-|---|---|
-| Draw a loop of 4 bars with two different halves and press "Practise this loop": it opens with "Bars 1-2" and "Bars 3-4" | ok |
-| Play bars 3-4 with five drums at full speed: two rounds right, and the step is done | ok |
-| The same without the only clap: the round doesn't count, and the tip names the clap | ok |
-| Reload the page: the same loop, part, step and speed, with the finished steps | ok |
-| No sideways scrolling at 360 px, in light and dark | ok |
+Light and dark at 360 px were looked at in the browser inside the Claude app. notuff listened to the eight new beats and found them good.
 
 ## Found and fixed while checking
 
@@ -111,7 +118,6 @@ Checked on 2026-12-24 in the browser inside the Claude app only, with a script t
 ## Not tested
 
 - Firefox: not installed on this PC
-- The eight new beats by ear: do they sound good, and is the order from easy to hard right?
 - Safari
 - Learning a beat by someone who can't drum: is two good rounds the right goal, and are the tips clear?
 - A real tablet or phone, with real fingers and real sound delay
