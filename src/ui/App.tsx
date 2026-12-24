@@ -10,6 +10,7 @@ import type { Session } from './session.ts';
 import { Settings } from './Settings.tsx';
 import { Status } from './Status.tsx';
 import { TidyPanel } from './TidyPanel.tsx';
+import { TrackView } from './TrackView.tsx';
 import { Transport } from './Transport.tsx';
 
 const FIRST_STEPS = 'Press Record, wait for four clicks, then tap along with the keys shown or your fingers.';
@@ -155,6 +156,9 @@ export function App({ session, practice }: { session: Session; practice: Practic
           </section>
           <section class="band paper" aria-label="Your loops">
             <div class="in"><LoopGrid session={session} state={state} /></div>
+          </section>
+          <section class="band" aria-label="Your track">
+            <div class="in"><TrackView session={session} state={state} /></div>
           </section>
         </main>
       )}

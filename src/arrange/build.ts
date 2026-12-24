@@ -1,9 +1,12 @@
 import { loopNotes } from '../groove/pass.ts';
-import type { Block, Project } from '../types.ts';
+import type { Block, LoopId, Project } from '../types.ts';
+
+export const loopsWithHits = (p: Project): LoopId[] =>
+  p.loops.filter(loop => loopNotes(loop, p.perBeat).length).map(loop => loop.id);
 
 /** "Build it for me": a track of 34 bars from the loops that have hits. The first is the main one, the second gives variety. */
 export function buildBlocks(p: Project, newId: () => string): Block[] {
-  const [main, second] = p.loops.filter(loop => loopNotes(loop, p.perBeat).length).map(loop => loop.id);
+  const [main, second] = loopsWithHits(p);
   if (!main) return [];
   const blocks: Omit<Block, 'id'>[] = [
     { loop: main, variation: 'light', bars: 4 },

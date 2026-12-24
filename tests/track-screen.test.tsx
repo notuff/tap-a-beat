@@ -1,12 +1,17 @@
 import './dom.ts';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { render } from 'preact';
+import type { LoopState } from '../src/audio/player.ts';
 import { createPractice, type Practice } from '../src/practice/practice.ts';
+import { addPass } from '../src/store/project.ts';
+import type { Block } from '../src/types.ts';
 import { App } from '../src/ui/App.tsx';
 import { createSession, type Session } from '../src/ui/session.ts';
+import { loopWith } from './loops.ts';
 
 let session: Session;
 let practice: Practice;
+let playing: { get: () => LoopState; start: number } | null;
 const ctx = { currentTime: 1, state: 'running' as const, resume: async () => {} };
 const wait = () => new Promise(done => setTimeout(done, 40));
 
@@ -21,7 +26,12 @@ const focused = () => nameOf(document.activeElement!);
 
 beforeEach(async () => {
   localStorage.clear();
-  const player = { hit() {}, click() {}, loop() {}, stop() {}, placeAt: () => null };
+  playing = null;
+  const player = {
+    hit() {}, click() {}, placeAt: () => null,
+    loop(get: () => LoopState, start: number) { playing = { get, start }; },
+    stop() { playing = null; },
+  };
   session = createSession({ ctx, player, now: () => 2 });
   practice = createPractice({ ctx, player, quiet: () => false });
   render(<App session={session} practice={practice} />, document.body);
@@ -69,5 +79,157 @@ describe('choosing a loop', () => {
     expect(focused()).toBe('Loop D');
     for (const id of ['D', 'A', 'B']) await press(`Remove loop ${id}`);
     expect(focused()).toBe('Loop C');
+  });
+});
+
+describe('the track', () => {
+  const track = () => session.state().project.track;
+  const short = () => track().map(b => `${b.loop} ${b.variation} ${b.bars}`);
+  const cards = () => [...document.querySelectorAll<HTMLButtonElement>('.blocks button')];
+  const text = () => document.querySelector('.track')!.textContent!;
+  const tapLoop = async (id: 'A' | 'B' = 'A') => {
+    const [pass] = loopWith(id, 4, { kick: [0, 8], snare: [4, 12], hat: [0, 4, 8, 12] }).passes;
+    session.change(p => addPass(p, id, pass));
+    await wait();
+  };
+  const choose = async (label: string, value: string) => {
+    const field = [...document.querySelectorAll('.track label')].find(l => l.textContent === label)!;
+    const select = document.getElementById(field.getAttribute('for')!) as HTMLSelectElement;
+    select.value = value;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    await wait();
+  };
+  const key = async (el: Element, o: KeyboardEventInit) => {
+    const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...o });
+    el.dispatchEvent(event);
+    await wait();
+    return event;
+  };
+
+  test('first you need a loop', async () => {
+    expect(button('Build it for me').disabled).toBe(true);
+    expect(button('Play track').disabled).toBe(true);
+    expect(text()).toContain('Record a loop first.');
+    await tapLoop();
+    expect(button('Build it for me').disabled).toBe(false);
+    expect(text()).not.toContain('Record a loop first.');
+  });
+
+  test('build it for me, and undo it', async () => {
+    await tapLoop();
+    await click('Build it for me');
+    expect(cards()).toHaveLength(6);
+    expect(text()).toContain('34 bars, 1:26');
+    expect(text()).toContain('Your track is ready.');
+    await click('Undo');
+    expect(cards()).toHaveLength(0);
+    expect(text()).not.toContain('Your track is ready.');
+  });
+
+  test('play and stop', async () => {
+    await tapLoop();
+    await click('Build it for me');
+    await click('Play track');
+    expect(session.state().mode).toBe('track');
+    expect(button('Play')).toBeDefined(); // the loop has its own button
+    await click('Stop');
+    expect(session.state().mode).toBe('idle');
+    expect(playing).toBeNull();
+  });
+
+  test('every setting of the chosen block', async () => {
+    await tapLoop();
+    await click('Add a loop');
+    await tapLoop('B');
+    await click('Loop A');
+    await click('Add a block');
+    expect(short()).toEqual(['A full 4']);
+    expect(cards()[0].getAttribute('aria-pressed')).toBe('true'); // a new block is chosen at once
+    await choose('Loop', 'B');
+    await choose('Variation', 'lift');
+    await choose('Length', '12');
+    expect(short()).toEqual(['B lift 12']);
+    const fill = document.querySelector<HTMLInputElement>('.track input[type=checkbox]')!;
+    expect(has('Try another')).toBe(false);
+    fill.click();
+    await wait();
+    expect(track()[0].fill).toBe(0);
+    const { fill: _, ...before } = track()[0];
+    await click('Try another');
+    expect(track()[0]).toEqual({ ...before, fill: 1 });
+    fill.click();
+    await wait();
+    expect('fill' in track()[0]).toBe(false);
+  });
+
+  test('copy, move, remove and play from here', async () => {
+    await tapLoop();
+    await click('Build it for me');
+    cards()[1].click();
+    await wait();
+    const [, second] = track();
+    await click('Play from here');
+    expect(playing!.get().hits.every(h => h.slot >= 64)).toBe(true);
+    await click('Move later');
+    expect(track()[2]).toBe(second);
+    await click('Move earlier');
+    await click('Move earlier');
+    expect(track()[0]).toBe(second);
+    expect(button('Move earlier').disabled).toBe(true);
+    await click('Copy');
+    expect(track().map(b => b.bars)).toEqual([8, 8, 4, 8, 2, 8, 4]);
+    await click('Remove');
+    expect(track()).toHaveLength(6);
+    expect(track()).toContain(second); // the copy was chosen, so the copy went
+  });
+
+  test('Alt with an arrow moves a block, which keeps the focus', async () => {
+    await tapLoop();
+    await click('Build it for me');
+    const [first] = track();
+    cards()[0].focus();
+    const event = await key(cards()[0], { key: 'ArrowRight', code: 'ArrowRight', altKey: true });
+    expect(event.defaultPrevented).toBe(true); // or the browser would leave the page
+    expect(track()[1]).toBe(first);
+    expect(document.activeElement === cards()[1]).toBe(true);
+    await key(cards()[1], { key: 'ArrowLeft', code: 'ArrowLeft', altKey: true });
+    const atEdge = await key(cards()[0], { key: 'ArrowLeft', code: 'ArrowLeft', altKey: true });
+    expect(atEdge.defaultPrevented).toBe(true);
+    expect(track()[0]).toBe(first);
+  });
+
+  test('after Remove by keyboard the focus goes to the block next to it, or to Add a block', async () => {
+    await tapLoop();
+    await click('Add a block');
+    await click('Add a block');
+    await press('Remove');
+    expect(document.activeElement === cards()[0]).toBe(true);
+    cards()[0].click();
+    await wait();
+    await press('Remove');
+    expect(focused()).toBe('Add a block');
+  });
+
+  test('not longer than 128 bars', async () => {
+    await tapLoop();
+    const long = Array.from({ length: 8 }, (_, i): Block => ({ id: `b${i}`, loop: 'A', variation: 'full', bars: i ? 16 : 12 }));
+    session.change(p => ({ ...p, track: long }));
+    await wait();
+    expect(button('Add a block').disabled).toBe(false);
+    await click('Add a block');
+    expect(text()).toContain('A track can be 128 bars at most.');
+    expect(button('Add a block').disabled).toBe(true);
+    expect(button('Copy').disabled).toBe(true);
+    const longer = [...document.querySelectorAll<HTMLOptionElement>('.track option')].filter(o => /bar/.test(o.textContent!) && !o.disabled);
+    expect(longer.map(o => o.value)).toEqual(['1', '2', '3', '4']);
+  });
+
+  test('a block of an empty loop says so', async () => {
+    await tapLoop();
+    await click('Add a loop');
+    await click('Add a block');
+    expect(cards()[0].textContent).toContain('empty');
+    expect(button('Play track').disabled).toBe(true);
+    expect(text()).toContain('The blocks in your track are still empty.');
   });
 });

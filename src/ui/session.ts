@@ -68,6 +68,13 @@ export interface Session {
   tick(): void;
 }
 
+/** What to do first when there is no track to hear yet. */
+export const TRACK_HINTS = {
+  noLoop: 'Record a loop first.',
+  empty: 'Nothing in the track yet. Press Build it for me, or add a block.',
+  silent: 'The blocks in your track are still empty. Record a loop first.',
+};
+
 const TICK_MS = 30;
 const PLAY_LEAD_IN = 0.15;
 
@@ -342,9 +349,7 @@ export function createSession(o: {
           notify();
         });
       } else {
-        status = bars
-          ? 'The blocks in your track are still empty. Record a loop first.'
-          : 'Nothing in the track yet. Press Build it for me, or add a block.';
+        status = bars ? TRACK_HINTS.silent : TRACK_HINTS.empty;
       }
       notify();
     },

@@ -9,7 +9,7 @@ const LOOP_IDS: LoopId[] = ['A', 'B', 'C', 'D'];
 export const BLOCK_BARS = [1, 2, 3, 4, 6, 8, 12, 16];
 /** Ten minutes at the slowest tempo. */
 export const MAX_TRACK_BARS = 128;
-const NEW_BLOCK_BARS = 4;
+export const NEW_BLOCK_BARS = 4;
 
 export const trackBars = (p: Project): number => p.track.reduce((sum, block) => sum + block.bars, 0);
 
