@@ -1,10 +1,10 @@
 # Checks
 
-Done on 2026-12-23 on a Windows 11 PC, with the built page. A script pressed real keys and touched the screen in a fresh browser profile. All 324 automatic tests also pass.
+Done on 2026-12-23 and 2026-12-24 on a Windows 11 PC, with the built page. A script pressed real keys and touched the screen in a fresh browser profile. All automatic tests also pass.
 
 ## The loop
 
-Checked again after the practice part was added.
+Checked again after the practice part was added, and after the track was added.
 
 | What | Chrome 159 | Edge 159 |
 |---|---|---|
@@ -29,7 +29,34 @@ Checked again after the practice part was added.
 
 Editing hits with the mouse and with the keyboard only was checked by hand in the browser inside the Claude app, in light and dark.
 
+## The track
+
+| What | Chrome 159 | Edge 159 |
+|---|---|---|
+| Record two loops, build a track of 34 bars (1:26) with one press and play it with another, by keyboard only | ok | ok |
+| The same with simulated touch at 360 px | ok | ok |
+| Change a block while the track plays: the music goes on, no hit twice and none missing, also with a new block in front | ok | ok |
+| Drag a block with the mouse, to another place, to the end, and back with Escape | ok | ok |
+| Drag a block with simulated touch to another line. The page still scrolls when you touch the rest of the block | ok | ok |
+| Alt with left and right moves a block, which keeps the focus | ok | ok |
+| The block you hear is marked | ok | ok |
+| Save as MIDI and as WAV: every hit of the MIDI file sounds in the WAV at the same moment | ok | ok |
+| The WAV lasts 86.49 s for a track of 85.89 s, so the last sound can fade away, and ends in silence | ok | ok |
+| Reload the page: loops and blocks are still there | ok | ok |
+| Open a beat from before there were tracks: all taps are there, with an empty track | ok | ok |
+| No sideways scrolling, no errors, and no requests to other sites | ok | ok |
+
+Measured on the sound itself, in both browsers:
+
+- 32 kicks in the WAV are at most 0.011 ms from their place.
+- Eight bars mixed by this app are the same as when the browser draws them with the code that plays the track (difference under 0.0001%).
+- A track of 128 bars at 50 BPM, the longest there is, takes about one second to make and is 54 MB.
+
+In one of five full runs the MIDI file did not appear within five seconds, in Edge with three browsers running. Repeated 36 times, the page handed over the file every time, and it was always there. The first file of a browser that has just started can take two seconds.
+
 ## Learning a beat
+
+Checked again after the track was added.
 
 | What | Chrome 159 | Edge 159 |
 |---|---|---|
@@ -50,6 +77,9 @@ In 40 more rounds with the same mistakes, the page was right every time but one.
 
 ## Found and fixed while checking
 
+- The first hit of every bar stood half a place too far to the right in the loop. This came in with the practice part.
+- Making a WAV of a long track took over two minutes. It takes about a second now.
+- Several loud drums at once were louder than a WAV can hold, and would have sounded torn.
 - On a phone the text of the big practice button fell outside the button.
 - In dark colours the bar that walks along with the beat could hardly be seen, in the loop too.
 - On a phone the pads jumped up 51 px when a recording started, and on a tablet 24 px.
@@ -68,4 +98,6 @@ In 40 more rounds with the same mistakes, the page was right every time but one.
 - A real tablet or phone, with real fingers and real sound delay
 - A screen reader
 - The slider at 50% against 80%, by ear
+- The track by ear: do the variations and fills sound good?
+- The MIDI file in a real music program. It was read back with our own reader
 - How long a first-time user needs. The design aims for under two minutes from opening the page to a tidied loop. The recording itself takes about 13 seconds at the starting tempo, so there is room, but nobody new has tried it yet.
