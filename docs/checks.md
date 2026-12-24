@@ -38,7 +38,9 @@ Editing hits with the mouse and with the keyboard only was checked by hand in th
 | Change a block while the track plays: the music goes on, no hit twice and none missing, also with a new block in front | ok | ok |
 | Drag a block with the mouse, to another place, to the end, and back with Escape | ok | ok |
 | Drag a block with simulated touch to another line. The page still scrolls when you touch the rest of the block | ok | ok |
-| Alt with left and right moves a block, which keeps the focus | ok | ok |
+| Alt with left and right moves a block, which keeps the focus. It also works after a mouse click, and the page stays | ok | ok |
+| Press "Move earlier" with Enter once too often: no recording starts | ok | ok |
+| Double-click "Remove loop C": it asks, and no other loop goes. Undo shows the loop again | ok | ok |
 | The block you hear is marked | ok | ok |
 | Save as MIDI and as WAV: every hit of the MIDI file sounds in the WAV at the same moment | ok | ok |
 | The WAV lasts 86.49 s for a track of 85.89 s, so the last sound can fade away, and ends in silence | ok | ok |
@@ -80,6 +82,10 @@ In 40 more rounds with the same mistakes, the page was right every time but one.
 - The first hit of every bar stood half a place too far to the right in the loop. This came in with the practice part.
 - Making a WAV of a long track took over two minutes. It takes about a second now.
 - Several loud drums at once were louder than a WAV can hold, and would have sounded torn.
+- Clicking a block and then pressing Alt with left went back a page in Chrome, instead of moving the block.
+- Undo could take a take out of a loop that was not on the screen, without a word.
+- "Remove loop" didn't ask, and a double click removed two loops.
+- Pressing Enter once too often on "Move earlier" stopped the track and started a recording.
 - On a phone the text of the big practice button fell outside the button.
 - In dark colours the bar that walks along with the beat could hardly be seen, in the loop too.
 - On a phone the pads jumped up 51 px when a recording started, and on a tablet 24 px.
