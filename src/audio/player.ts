@@ -1,6 +1,6 @@
 import type { DrumId, PlayHit } from '../types.ts';
 import { ensureRunning } from './clock.ts';
-import type { Kit, SoundId } from './sounds.ts';
+import { HAT_CLOSES, type Kit, LOUDNESS, MASTER, type SoundId } from './sounds.ts';
 
 const TICK_MS = 25;
 const LOOK_AHEAD = 0.12;
@@ -8,8 +8,6 @@ const LOOK_AHEAD = 0.12;
 const GRACE = 0.05;
 /** Time for the last sound of a track to fade away. The longest one lasts half a second. */
 export const RING_OUT = 0.6;
-
-const GAIN: Record<SoundId, number> = { kick: 1, snare: 0.75, clap: 0.7, hat: 0.4, openhat: 0.38, tom: 0.8, click: 0.3, clickhi: 0.35 };
 
 export interface LoopState {
   hits: PlayHit[];
@@ -76,7 +74,7 @@ export class Player {
 
   constructor(private readonly ctx: AudioContext, private readonly kit: Kit) {
     this.out = ctx.createGain();
-    this.out.gain.value = 0.8;
+    this.out.gain.value = MASTER;
     this.out.connect(ctx.destination);
   }
 
@@ -155,7 +153,7 @@ export class Player {
     const source = this.ctx.createBufferSource();
     const gain = this.ctx.createGain();
     source.buffer = this.kit[id];
-    gain.gain.value = GAIN[id] * vel;
+    gain.gain.value = LOUDNESS[id] * vel;
     source.connect(gain);
     gain.connect(this.out);
     const when = Math.max(at, this.ctx.currentTime);
@@ -163,7 +161,7 @@ export class Player {
 
     // Closing the hi-hat cuts off an open one that is still ringing.
     if (id === 'hat' && this.openHat && this.openHat.at <= when) {
-      this.openHat.gain.gain.setTargetAtTime(0, when, 0.012);
+      this.openHat.gain.gain.setTargetAtTime(0, when, HAT_CLOSES);
       this.openHat = null;
     }
     if (id === 'openhat') this.openHat = { gain, at: when };

@@ -3,7 +3,7 @@ import type { DrumId } from '../types.ts';
 export type SoundId = DrumId | 'click' | 'clickhi';
 export type Kit = Record<SoundId, AudioBuffer>;
 
-const RATE = 44100;
+export const RATE = 44100;
 
 function fade(c: BaseAudioContext, at: number, peak: number, secs: number): GainNode {
   const g = c.createGain();
@@ -57,6 +57,12 @@ const RECIPES: Record<SoundId, [secs: number, draw: (c: BaseAudioContext) => voi
   click: [0.06, c => tone(c, 'square', 1500, 1500, 0.01, 0.35, 0.035)],
   clickhi: [0.06, c => tone(c, 'square', 2200, 2200, 0.01, 0.4, 0.04)],
 };
+
+/** How loud every sound is next to the others, and all of them together. Playing and saving as WAV both use these. */
+export const LOUDNESS: Record<SoundId, number> = { kick: 1, snare: 0.75, clap: 0.7, hat: 0.4, openhat: 0.38, tom: 0.8, click: 0.3, clickhi: 0.35 };
+export const MASTER = 0.8;
+/** How fast a closed hi-hat cuts off an open one, in seconds: after this long a third is left. */
+export const HAT_CLOSES = 0.012;
 
 async function draw([secs, make]: (typeof RECIPES)[SoundId]): Promise<AudioBuffer> {
   const c = new OfflineAudioContext(1, Math.ceil(RATE * secs), RATE);

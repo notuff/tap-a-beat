@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { ensureRunning, heardAt, soundDelayMs } from '../src/audio/clock.ts';
 import { dueHits, Player } from '../src/audio/player.ts';
 import type { PlayHit } from '../src/types.ts';
+import { fakeContext, fakeKit } from './fake-audio.ts';
 
 const hit = (id: string, slot: number, offset = 0, drum: PlayHit['drum'] = 'kick'): PlayHit => ({ id, drum, slot, offset, vel: 0.75 });
 
@@ -72,37 +73,10 @@ describe('clock', () => {
   }
 });
 
-/** Only as much of an AudioContext as the player uses, keeping a list of what was started and stopped. */
+/** A player with a list of the sounds it starts. */
 function fakeAudio() {
-  const started: { sound: string; at: number; gain: number; stopped?: number; fades: number[] }[] = [];
-  const ctx = {
-    currentTime: 0,
-    state: 'running',
-    destination: {},
-    resume: async () => {},
-    createGain: () => {
-      const gain = { value: 1, fades: [] as number[], setTargetAtTime: (_: number, at: number) => gain.fades.push(at) };
-      return { gain, connect: () => {} };
-    },
-    createBufferSource: () => {
-      const entry = { sound: '', at: 0, gain: 0, fades: [] as number[] } as (typeof started)[number];
-      const source = {
-        buffer: '',
-        onended: null,
-        connect: (g: { gain: { value: number; fades: number[] } }) => { source.out = g; },
-        out: null as { gain: { value: number; fades: number[] } } | null,
-        start: (at: number) => {
-          Object.assign(entry, { sound: source.buffer, at, gain: source.out!.gain.value, fades: source.out!.gain.fades });
-          started.push(entry);
-        },
-        stop: (at = 0) => { entry.stopped = at; },
-      };
-      return source;
-    },
-  };
-  const names = ['kick', 'snare', 'clap', 'hat', 'openhat', 'tom', 'click', 'clickhi'];
-  const kit = Object.fromEntries(names.map(name => [name, name]));
-  return { ctx, started, player: new Player(ctx as never, kit as never) };
+  const { ctx, started } = fakeContext();
+  return { ctx, started, player: new Player(ctx as never, fakeKit) };
 }
 
 describe('Player', () => {
